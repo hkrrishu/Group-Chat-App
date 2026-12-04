@@ -1,0 +1,70 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Account | NexChat</title>
+    <link rel="stylesheet" href="signup.css">
+</head>
+<body>
+
+    <div class="container">
+        <div class="left-section">
+            <div class="brand">✦ NexChat</div>
+
+            <div class="hero">
+                <span class="tag">YOUR SPACE. YOUR PEOPLE.</span>
+                <h1>Conversations<br>that bring us<br><span>closer.</span></h1>
+                <p>Connect, share and stay close to the people who matter. Your conversations start here.</p>
+            </div>
+
+            <div class="footer-text">© 2026 NexChat. Made for meaningful connections.</div>
+        </div>
+
+        <div class="right-section">
+            <div class="form-container">
+                <div class="mobile-brand">✦ NexChat</div>
+
+                <span class="welcome">GET STARTED</span>
+                <h2>Create your account</h2>
+                <p class="subtitle">Join us and start connecting with people.</p>
+
+                <form id="signupForm">
+                    <div class="input-group">
+                        <label>Full Name</label>
+                        <input type="text" name="name" placeholder="Enter your name" required>
+                    </div>
+
+                    <div class="input-group">
+                        <label>Email Address</label>
+                        <input type="email" name="email" placeholder="you@example.com" required>
+                    </div>
+
+                    <div class="input-group">
+                        <label>Phone Number</label>
+                        <input type="tel" name="phone" placeholder="Enter your phone number"
+                               pattern="[0-9]{10}" maxlength="10" required>
+                    </div>
+
+                    <div class="input-group">
+                        <label>Password</label>
+                        <input type="password" name="password" placeholder="Create a password" minlength="6" required>
+                    </div>
+
+                    <button type="submit" id="signupBtn">Create Account <span>→</span></button>
+
+                    <p id="message"></p>
+                </form>
+
+                <p class="login-link">
+                    Already have an account? <a href="login.html">Log in</a>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <script src="signup.js"></script>
+</body>
+</html>
