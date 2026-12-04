@@ -121,3 +121,51 @@ chatItems.forEach(function (item) {
     });
 
 });
+
+// Get all messages from database
+async function getMessages() {
+    try {
+        const response = await axios.get(
+            "http://localhost:3000/message/get",
+            {
+                headers: {
+                    Authorization: token
+                }
+            }
+        );
+
+        messages.innerHTML = "";
+
+        response.data.messages.forEach(function (data) {
+
+            const message = document.createElement("div");
+            message.className = "message sent";
+
+            const content = document.createElement("div");
+            content.className = "message-content";
+
+            content.textContent = data.message;
+
+            const time = document.createElement("small");
+
+            time.textContent = new Date(
+                data.createdAt
+            ).toLocaleTimeString([], {
+                hour: "2-digit",
+                minute: "2-digit"
+            });
+
+            content.appendChild(time);
+            message.appendChild(content);
+
+            messages.appendChild(message);
+        });
+
+        messages.scrollTop = messages.scrollHeight;
+
+    } catch (err) {
+        console.log(err);
+    }
+}
+
+getMessages();
