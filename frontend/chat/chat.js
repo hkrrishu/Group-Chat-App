@@ -15,6 +15,13 @@ if (!token || !currentUserEmail) {
 let socket;
 let currentRoom = null;
 
+
+// Generate a unique room ID using two email addresses
+function generateRoomId(email1, email2) {
+    return [email1, email2].sort().join("-");
+}
+
+
 // Display a message
 function displayMessage(data) {
     const message = document.createElement("div");
@@ -42,6 +49,7 @@ function displayMessage(data) {
     messages.scrollTop = messages.scrollHeight;
 }
 
+
 // Load messages for the selected room
 async function getMessages(roomId) {
     try {
@@ -68,6 +76,7 @@ async function getMessages(roomId) {
     }
 }
 
+
 // Connect to Socket.IO
 socket = io("http://localhost:3000", {
     auth: {
@@ -87,6 +96,7 @@ socket.on("connect", function () {
 socket.on("connect_error", function (err) {
     console.log("Socket connection error:", err.message);
 });
+
 
 // Find user and join their personal room
 searchChats.addEventListener("keydown", async function (e) {
@@ -110,11 +120,11 @@ searchChats.addEventListener("keydown", async function (e) {
 
         const otherUser = response.data.user;
 
-        // Create the same room ID for both users
-        const roomId = [
+        // Generate the unique room ID
+        const roomId = generateRoomId(
             currentUserEmail,
             otherUser.email
-        ].sort().join("-");
+        );
 
         // Leave the previous room
         if (currentRoom) {
@@ -152,6 +162,7 @@ searchChats.addEventListener("keydown", async function (e) {
     }
 });
 
+
 // Send message to the selected room
 messageForm.addEventListener("submit", function (e) {
     e.preventDefault();
@@ -171,6 +182,7 @@ messageForm.addEventListener("submit", function (e) {
 
     messageInput.value = "";
 });
+
 
 // Receive messages from the selected room
 socket.on("Message", function (data) {
