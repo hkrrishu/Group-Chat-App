@@ -92,6 +92,7 @@ exports.login = async (req, res) => {
       message: "Login successful",
       token: token,
       userId: user.id,
+      email: user.email,
     });
   } catch (err) {
     console.log(err);
@@ -100,4 +101,51 @@ exports.login = async (req, res) => {
       message: "Something went wrong",
     });
   }
+};
+
+exports.findUser = async (req, res) => {
+    try {
+        const email = req.query.email;
+
+        if (!email) {
+            return res.status(400).json({
+                success: false,
+                message: "Email is required"
+            });
+        }
+
+        const user = await User.findOne({
+            where: {
+                email: email.trim()
+            },
+            attributes: ["id", "name", "email"]
+        });
+
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found"
+            });
+        }
+
+        if (user.id === req.user.userId) {
+            return res.status(400).json({
+                success: false,
+                message: "You cannot chat with yourself"
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            user: user
+        });
+
+    } catch (err) {
+        console.log(err);
+
+        return res.status(500).json({
+            success: false,
+            message: "Something went wrong"
+        });
+    }
 };

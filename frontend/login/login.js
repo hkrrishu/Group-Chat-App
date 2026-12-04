@@ -14,6 +14,8 @@ loginForm.addEventListener("submit", async function (e) {
     });
 
     localStorage.setItem("token", response.data.token);
+    localStorage.setItem("userId", response.data.userId);
+    localStorage.setItem("email", response.data.email);
 
     message.style.color = "#55d69e";
     message.innerText = response.data.message;

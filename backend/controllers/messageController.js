@@ -35,7 +35,19 @@ exports.sendMessage = async (req, res) => {
 
 exports.getMessages = async (req, res) => {
     try {
+        const roomId = req.query.roomId;
+
+        if (!roomId) {
+            return res.status(400).json({
+                success: false,
+                message: "Room ID is required"
+            });
+        }
+
         const messages = await Message.findAll({
+            where: {
+                roomId: roomId
+            },
             order: [["createdAt", "ASC"]]
         });
 

@@ -4,40 +4,22 @@ const messageForm = document.getElementById("messageForm");
 const messageInput = document.getElementById("messageInput");
 const searchChats = document.getElementById("searchChats");
 
-const chatItems = document.querySelectorAll(".chat-item");
-
 const token = localStorage.getItem("token");
+const currentUserId = Number(localStorage.getItem("userId"));
+const currentUserEmail = localStorage.getItem("email");
 
-// Check whether user is logged in
-if (!token) {
+if (!token || !currentUserEmail) {
     window.location.href = "../login/login.html";
 }
 
-// Get current user's ID from JWT token
-let currentUserId;
+let socket;
+let currentRoom = null;
 
-try {
-    const tokenPayload = token.split(".")[1];
-    const decodedPayload = JSON.parse(
-        atob(tokenPayload.replace(/-/g, "+").replace(/_/g, "/"))
-    );
-
-    currentUserId = decodedPayload.userId;
-
-} catch (err) {
-    console.log("Invalid token");
-    localStorage.removeItem("token");
-    window.location.href = "../login/login.html";
-}
-
-
-// Display a message on the screen
+// Display a message
 function displayMessage(data) {
-
     const message = document.createElement("div");
 
-    // Check whether this message belongs to current user
-    if (data.userId === currentUserId) {
+    if (Number(data.userId) === currentUserId) {
         message.className = "message sent";
     } else {
         message.className = "message received";
@@ -45,33 +27,26 @@ function displayMessage(data) {
 
     const content = document.createElement("div");
     content.className = "message-content";
-
     content.textContent = data.message;
 
     const time = document.createElement("small");
-
-    time.textContent = new Date(
-        data.createdAt
-    ).toLocaleTimeString([], {
+    time.textContent = new Date(data.createdAt).toLocaleTimeString([], {
         hour: "2-digit",
         minute: "2-digit"
     });
 
     content.appendChild(time);
     message.appendChild(content);
-
     messages.appendChild(message);
 
+    messages.scrollTop = messages.scrollHeight;
 }
 
-
-// Get old messages from database
-async function getMessages() {
-
+// Load messages for the selected room
+async function getMessages(roomId) {
     try {
-
         const response = await axios.get(
-            "http://localhost:3000/message/get",
+            `http://localhost:3000/message/get?roomId=${encodeURIComponent(roomId)}`,
             {
                 headers: {
                     Authorization: token
@@ -79,107 +54,128 @@ async function getMessages() {
             }
         );
 
+        // Do not display an old response if the user switched rooms
+        if (currentRoom !== roomId) return;
+
         messages.innerHTML = "";
 
         response.data.messages.forEach(function (data) {
             displayMessage(data);
         });
 
-        messages.scrollTop = messages.scrollHeight;
-
     } catch (err) {
         console.log("Error fetching messages:", err);
     }
-
 }
 
-
-// First fetch old messages
-getMessages().then(function () {
-
-    // Connect to Socket.io after loading old messages
-    const socket = io("http://localhost:3000", {
-        auth: {
-            token: token
-        }
-    });
-
-    socket.on("connect", function () {
-        console.log("Connected to Socket.io:", socket.id);
-    });
-
-    socket.on("connect_error", function (err) {
-        console.log("Socket connection error:", err.message);
-    });
-
-
-    // Send message
-    messageForm.addEventListener("submit", function (e) {
-
-        e.preventDefault();
-
-        const text = messageInput.value.trim();
-
-        if (text === "") {
-            return;
-        }
-
-        socket.emit("send-message", text);
-
-        messageInput.value = "";
-
-    });
-
-
-    // Receive live messages
-    socket.on("receive-message", function (data) {
-
-        displayMessage(data);
-
-        messages.scrollTop = messages.scrollHeight;
-
-    });
-
+// Connect to Socket.IO
+socket = io("http://localhost:3000", {
+    auth: {
+        token: token
+    }
 });
 
+socket.on("connect", function () {
+    console.log("Connected to Socket.IO:", socket.id);
 
-// Search conversations
-searchChats.addEventListener("input", function () {
-
-    const searchText = searchChats.value.toLowerCase();
-
-    chatItems.forEach(function (item) {
-
-        const name = item.dataset.name.toLowerCase();
-
-        if (name.includes(searchText)) {
-            item.style.display = "flex";
-        } else {
-            item.style.display = "none";
-        }
-
-    });
-
+    // Rejoin the previous room after reconnecting
+    if (currentRoom) {
+        socket.emit("join-room", currentRoom);
+    }
 });
 
+socket.on("connect_error", function (err) {
+    console.log("Socket connection error:", err.message);
+});
 
-// Change selected contact
-chatItems.forEach(function (item) {
+// Find user and join their personal room
+searchChats.addEventListener("keydown", async function (e) {
+    if (e.key !== "Enter") return;
 
-    item.addEventListener("click", function () {
+    e.preventDefault();
 
-        chatItems.forEach(function (chat) {
-            chat.classList.remove("active");
-        });
+    const otherEmail = searchChats.value.trim();
 
-        item.classList.add("active");
+    if (!otherEmail) return;
 
-        document.getElementById("headerName").innerText =
-            item.dataset.name;
+    try {
+        const response = await axios.get(
+            `http://localhost:3000/user/find?email=${encodeURIComponent(otherEmail)}`,
+            {
+                headers: {
+                    Authorization: token
+                }
+            }
+        );
 
+        const otherUser = response.data.user;
+
+        // Create the same room ID for both users
+        const roomId = [
+            currentUserEmail,
+            otherUser.email
+        ].sort().join("-");
+
+        // Leave the previous room
+        if (currentRoom) {
+            socket.emit("leave-room", currentRoom);
+        }
+
+        // Set the new room
+        currentRoom = roomId;
+
+        localStorage.setItem("roomName", roomId);
+        localStorage.setItem("otherUserEmail", otherUser.email);
+
+        // Update chat header
+        document.getElementById("headerName").innerText = otherUser.name;
         document.getElementById("headerAvatar").innerText =
-            item.dataset.name.charAt(0);
+            otherUser.name.charAt(0).toUpperCase();
 
+        // Join the new room
+        socket.emit("join-room", roomId);
+
+        // Clear old messages and load this room's messages
+        messages.innerHTML = "";
+        await getMessages(roomId);
+
+        searchChats.value = "";
+
+        console.log("Joined room:", roomId);
+
+    } catch (err) {
+        alert(
+            err.response
+                ? err.response.data.message
+                : "Unable to connect to server"
+        );
+    }
+});
+
+// Send message to the selected room
+messageForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+
+    const text = messageInput.value.trim();
+
+    if (!text) return;
+
+    if (!currentRoom) {
+        alert("Search for a user's email first.");
+        return;
+    }
+
+    socket.emit("sendMessage", {
+        message: text
     });
 
+    messageInput.value = "";
+});
+
+// Receive messages from the selected room
+socket.on("Message", function (data) {
+    // Ignore messages from other rooms
+    if (data.roomId !== currentRoom) return;
+
+    displayMessage(data);
 });
