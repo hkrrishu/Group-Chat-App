@@ -1,3 +1,4 @@
+
 const messages = document.getElementById("messages");
 const messageForm = document.getElementById("messageForm");
 const messageInput = document.getElementById("messageInput");
@@ -5,73 +6,118 @@ const searchChats = document.getElementById("searchChats");
 
 const chatItems = document.querySelectorAll(".chat-item");
 
-// Automatically scroll to the latest message when page opens.
+const token = localStorage.getItem("token");
+
+// Check whether the user is logged in.
+if (!token) {
+    window.location.href = "../login/login.html";
+}
+
+// Automatically scroll to the latest message.
 messages.scrollTop = messages.scrollHeight;
 
-// Send a new message.
-messageForm.addEventListener("submit", function (e) {
-  e.preventDefault();
 
-  const text = messageInput.value.trim();
+// Send message to backend.
+messageForm.addEventListener("submit", async function (e) {
+    e.preventDefault();
 
-  if (text === "") {
-    return;
-  }
+    const text = messageInput.value.trim();
 
-  const message = document.createElement("div");
-  message.className = "message sent";
+    if (text === "") {
+        return;
+    }
 
-  const content = document.createElement("div");
-  content.className = "message-content";
+    try {
+        const response = await axios.post(
+            "http://localhost:3000/message/send",
+            {
+                message: text
+            },
+            {
+                headers: {
+                    Authorization: token
+                }
+            }
+        );
 
-  content.textContent = text;
+        // Create message element.
+        const message = document.createElement("div");
+        message.className = "message sent";
 
-  const time = document.createElement("small");
+        const content = document.createElement("div");
+        content.className = "message-content";
 
-  time.textContent =
-    new Date().toLocaleTimeString([], {
-      hour: "2-digit",
-      minute: "2-digit",
-    }) + " ✓✓";
+        content.textContent = response.data.data.message;
 
-  content.appendChild(time);
-  message.appendChild(content);
+        const time = document.createElement("small");
 
-  messages.appendChild(message);
+        time.textContent = new Date(
+            response.data.data.createdAt
+        ).toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit"
+        }) + " ✓✓";
 
-  messageInput.value = "";
+        content.appendChild(time);
+        message.appendChild(content);
 
-  // Scroll to the newly added message.
-  messages.scrollTop = messages.scrollHeight;
+        messages.appendChild(message);
+
+        // Clear input after successful API response.
+        messageInput.value = "";
+
+        // Scroll to latest message.
+        messages.scrollTop = messages.scrollHeight;
+
+    } catch (err) {
+        console.log(err);
+
+        alert(
+            err.response
+                ? err.response.data.message
+                : "Unable to connect to server"
+        );
+    }
 });
+
 
 // Search conversations.
 searchChats.addEventListener("input", function () {
-  const searchText = searchChats.value.toLowerCase();
 
-  chatItems.forEach(function (item) {
-    const name = item.dataset.name.toLowerCase();
+    const searchText = searchChats.value.toLowerCase();
 
-    if (name.includes(searchText)) {
-      item.style.display = "flex";
-    } else {
-      item.style.display = "none";
-    }
-  });
-});
+    chatItems.forEach(function (item) {
 
-// Change the selected contact.
-chatItems.forEach(function (item) {
-  item.addEventListener("click", function () {
-    chatItems.forEach(function (chat) {
-      chat.classList.remove("active");
+        const name = item.dataset.name.toLowerCase();
+
+        if (name.includes(searchText)) {
+            item.style.display = "flex";
+        } else {
+            item.style.display = "none";
+        }
+
     });
 
-    item.classList.add("active");
+});
 
-    document.getElementById("headerName").innerText = item.dataset.name;
 
-    document.getElementById("headerAvatar").innerText =
-      item.dataset.name.charAt(0);
-  });
+// Change selected contact.
+chatItems.forEach(function (item) {
+
+    item.addEventListener("click", function () {
+
+        chatItems.forEach(function (chat) {
+            chat.classList.remove("active");
+        });
+
+        item.classList.add("active");
+
+        document.getElementById("headerName").innerText =
+            item.dataset.name;
+
+        document.getElementById("headerAvatar").innerText =
+            item.dataset.name.charAt(0);
+
+    });
+
 });

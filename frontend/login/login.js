@@ -18,7 +18,7 @@ loginForm.addEventListener("submit", async function (e) {
     message.style.color = "#55d69e";
     message.innerText = response.data.message;
 
-    console.log("Login successful:", response.data.userId);
+    window.location.href = "../chat/chat.html";
   } catch (err) {
     message.style.color = "#ff6b6b";
 
