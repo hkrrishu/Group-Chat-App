@@ -1,6 +1,7 @@
 
 const socketAuth = require("./middleware");
 const chatHandler = require("./handlers/chat");
+const personalChatHandler = require("./handlers/personalChat");
 
 module.exports = (io) => {
 
@@ -14,6 +15,8 @@ module.exports = (io) => {
 
         // Handle chat events
         chatHandler(socket, io);
+
+        personalChatHandler(socket, io);
 
         // Handle disconnection
         socket.on("disconnect", () => {
