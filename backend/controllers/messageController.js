@@ -1,4 +1,6 @@
+
 const Message = require("../model/message");
+const ArchivedChat = require("../model/archivedChat");
 const User = require("../model/user");
 const { getMediaUrl } = require("../utils/s3");
 
@@ -46,7 +48,6 @@ exports.getMessages = async (req, res) => {
             });
         }
 
-        // Find the logged-in user
         const currentUser = await User.findByPk(req.user.userId);
 
         if (!currentUser) {
@@ -56,8 +57,7 @@ exports.getMessages = async (req, res) => {
             });
         }
 
-        // Check whether this room belongs to a conversation
-        // involving the logged-in user.
+        // Check whether this room belongs to the logged-in user
         const users = await User.findAll({
             attributes: ["id", "email"]
         });
@@ -82,16 +82,35 @@ exports.getMessages = async (req, res) => {
             });
         }
 
-        const messages = await Message.findAll({
-            where: {
-                roomId: roomId
-            },
-            order: [["createdAt", "ASC"]]
+        // Fetch messages from both tables
+        const [activeMessages, archivedMessages] = await Promise.all([
+            Message.findAll({
+                where: {
+                    roomId: roomId
+                }
+            }),
+
+            ArchivedChat.findAll({
+                where: {
+                    roomId: roomId
+                }
+            })
+        ]);
+
+        // Combine both results
+        const allMessages = [
+            ...activeMessages,
+            ...archivedMessages
+        ];
+
+        // Sort messages by creation date
+        allMessages.sort((a, b) => {
+            return new Date(a.createdAt) - new Date(b.createdAt);
         });
 
         // Generate fresh S3 URLs for media messages
         const updatedMessages = await Promise.all(
-            messages.map(async (msg) => {
+            allMessages.map(async (msg) => {
                 const data = msg.toJSON();
 
                 if (data.mediaKey) {

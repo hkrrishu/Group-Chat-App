@@ -6,6 +6,7 @@ const { Op } = require("sequelize");
 const sequelize = require("../utils/dbConnection");
 const Message = require("../model/message");
 const { getMediaUrl } = require("../utils/s3");
+const ArchivedChat = require("../model/archivedChat");
 
 exports.createGroup = async (req, res) => {
     const transaction = await sequelize.transaction();
@@ -142,6 +143,7 @@ exports.getGroups = async (req, res) => {
 };
 
 
+
 exports.getGroupMessages = async (req, res) => {
     try {
         const groupId = Number(req.params.groupId);
@@ -168,16 +170,37 @@ exports.getGroupMessages = async (req, res) => {
             });
         }
 
-        const messages = await Message.findAll({
-            where: {
-                roomId: `group-${groupId}`
-            },
-            order: [["createdAt", "ASC"]]
+        const roomId = `group-${groupId}`;
+
+        // Fetch active and archived messages
+        const [activeMessages, archivedMessages] = await Promise.all([
+            Message.findAll({
+                where: {
+                    roomId: roomId
+                }
+            }),
+
+            ArchivedChat.findAll({
+                where: {
+                    roomId: roomId
+                }
+            })
+        ]);
+
+        // Combine both tables
+        const allMessages = [
+            ...activeMessages,
+            ...archivedMessages
+        ];
+
+        // Sort messages by creation date
+        allMessages.sort((a, b) => {
+            return new Date(a.createdAt) - new Date(b.createdAt);
         });
 
         // Generate temporary S3 URLs
         const updatedMessages = await Promise.all(
-            messages.map(async (msg) => {
+            allMessages.map(async (msg) => {
                 const data = msg.toJSON();
 
                 if (data.mediaKey) {
