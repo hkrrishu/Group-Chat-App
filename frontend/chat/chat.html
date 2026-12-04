@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NexChat | Messages</title>
+    <link rel="stylesheet" href="chat.css" />
+  </head>
+  <body>
+    <main class="app-container">
+      <!-- Sidebar -->
+      <aside class="sidebar">
+        <div class="sidebar-header">
+          <a href="../index.html" class="logo">✦ NexChat</a>
+          <button class="icon-btn">＋</button>
+        </div>
+
+        <div class="profile">
+          <div class="my-avatar">R</div>
+
+          <div>
+            <h4>Rishu</h4>
+            <span>Available</span>
+          </div>
+
+          <button class="icon-btn">···</button>
+        </div>
+
+        <div class="search-box">
+          <span>⌕</span>
+          <input
+            type="text"
+            id="searchChats"
+            placeholder="Search conversations"
+          />
+        </div>
+
+        <div class="section-title">MESSAGES</div>
+
+        <div class="chat-list" id="chatList">
+          <button class="chat-item active" data-name="Alex Morgan">
+            <div class="chat-avatar purple">A</div>
+            <div class="chat-details">
+              <div class="chat-name">
+                <strong>Alex Morgan</strong>
+                <small>10:44</small>
+              </div>
+              <p>Absolutely! Let's do it.</p>
+            </div>
+          </button>
+
+          <button class="chat-item" data-name="Sarah Wilson">
+            <div class="chat-avatar coral">S</div>
+            <div class="chat-details">
+              <div class="chat-name">
+                <strong>Sarah Wilson</strong>
+                <small>Yesterday</small>
+              </div>
+              <p>Sent you the photos 📷</p>
+            </div>
+          </button>
+
+          <button class="chat-item" data-name="Design Team">
+            <div class="chat-avatar blue">D</div>
+            <div class="chat-details">
+              <div class="chat-name">
+                <strong>Design Team</strong>
+                <small>Yesterday</small>
+              </div>
+              <p>You: Looks great!</p>
+            </div>
+          </button>
+
+          <button class="chat-item" data-name="Rahul Verma">
+            <div class="chat-avatar green">R</div>
+            <div class="chat-details">
+              <div class="chat-name">
+                <strong>Rahul Verma</strong>
+                <small>Tuesday</small>
+              </div>
+              <p>See you soon 👋</p>
+            </div>
+          </button>
+
+          <button class="chat-item" data-name="Mia Chen">
+            <div class="chat-avatar pink">M</div>
+            <div class="chat-details">
+              <div class="chat-name">
+                <strong>Mia Chen</strong>
+                <small>Monday</small>
+              </div>
+              <p>Thank you!</p>
+            </div>
+          </button>
+        </div>
+
+        <div class="sidebar-footer">✦ Your conversations, in one place.</div>
+      </aside>
+
+      <!-- Main chat window -->
+      <section class="conversation">
+        <header class="chat-header">
+          <div class="chat-avatar purple" id="headerAvatar">A</div>
+
+          <div class="contact-info">
+            <h3 id="headerName">Alex Morgan</h3>
+            <span>● Online now</span>
+          </div>
+
+          <div class="header-actions">
+            <button class="icon-btn">⌕</button>
+            <button class="icon-btn">···</button>
+          </div>
+        </header>
+
+        <!-- Messages -->
+        <div class="messages" id="messages">
+          <div class="date-divider">
+            <span>TODAY</span>
+          </div>
+
+          <div class="message received">
+            <div class="message-content">
+              Hey! How's your day going?
+              <small>10:41 AM</small>
+            </div>
+          </div>
+
+          <div class="message sent">
+            <div class="message-content">
+              Pretty good! Just wrapped up some work.
+              <small>10:42 AM</small>
+            </div>
+          </div>
+
+          <div class="message received">
+            <div class="message-content">
+              That sounds great. Coffee later? ☕
+              <small>10:43 AM</small>
+            </div>
+          </div>
+
+          <div class="message sent">
+            <div class="message-content">
+              Absolutely. Let's do it!
+              <small>10:44 AM <span>✓✓</span></small>
+            </div>
+          </div>
+        </div>
+
+        <!-- Message input -->
+        <form class="message-form" id="messageForm">
+          <button type="button" class="attach-btn">＋</button>
+
+          <input
+            type="text"
+            id="messageInput"
+            placeholder="Write a message..."
+            autocomplete="off"
+          />
+
+          <button type="button" class="emoji-btn">☺</button>
+
+          <button type="submit" class="send-btn">➤</button>
+        </form>
+      </section>
+    </main>
+
+    <script src="chat.js"></script>
+  </body>
+</html>
