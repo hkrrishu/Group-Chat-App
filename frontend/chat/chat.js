@@ -8,31 +8,70 @@ const chatItems = document.querySelectorAll(".chat-item");
 
 const token = localStorage.getItem("token");
 
-// Check whether the user is logged in.
+// Check whether user is logged in
 if (!token) {
     window.location.href = "../login/login.html";
 }
 
-// Automatically scroll to the latest message.
-messages.scrollTop = messages.scrollHeight;
+// Get current user's ID from JWT token
+let currentUserId;
+
+try {
+    const tokenPayload = token.split(".")[1];
+    const decodedPayload = JSON.parse(
+        atob(tokenPayload.replace(/-/g, "+").replace(/_/g, "/"))
+    );
+
+    currentUserId = decodedPayload.userId;
+
+} catch (err) {
+    console.log("Invalid token");
+    localStorage.removeItem("token");
+    window.location.href = "../login/login.html";
+}
 
 
-// Send message to backend.
-messageForm.addEventListener("submit", async function (e) {
-    e.preventDefault();
+// Display a message on the screen
+function displayMessage(data) {
 
-    const text = messageInput.value.trim();
+    const message = document.createElement("div");
 
-    if (text === "") {
-        return;
+    // Check whether this message belongs to current user
+    if (data.userId === currentUserId) {
+        message.className = "message sent";
+    } else {
+        message.className = "message received";
     }
 
+    const content = document.createElement("div");
+    content.className = "message-content";
+
+    content.textContent = data.message;
+
+    const time = document.createElement("small");
+
+    time.textContent = new Date(
+        data.createdAt
+    ).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit"
+    });
+
+    content.appendChild(time);
+    message.appendChild(content);
+
+    messages.appendChild(message);
+
+}
+
+
+// Get old messages from database
+async function getMessages() {
+
     try {
-        const response = await axios.post(
-            "http://localhost:3000/message/send",
-            {
-                message: text
-            },
+
+        const response = await axios.get(
+            "http://localhost:3000/message/get",
             {
                 headers: {
                     Authorization: token
@@ -40,48 +79,71 @@ messageForm.addEventListener("submit", async function (e) {
             }
         );
 
-        // Create message element.
-        const message = document.createElement("div");
-        message.className = "message sent";
+        messages.innerHTML = "";
 
-        const content = document.createElement("div");
-        content.className = "message-content";
+        response.data.messages.forEach(function (data) {
+            displayMessage(data);
+        });
 
-        content.textContent = response.data.data.message;
-
-        const time = document.createElement("small");
-
-        time.textContent = new Date(
-            response.data.data.createdAt
-        ).toLocaleTimeString([], {
-            hour: "2-digit",
-            minute: "2-digit"
-        }) + " ✓✓";
-
-        content.appendChild(time);
-        message.appendChild(content);
-
-        messages.appendChild(message);
-
-        // Clear input after successful API response.
-        messageInput.value = "";
-
-        // Scroll to latest message.
         messages.scrollTop = messages.scrollHeight;
 
     } catch (err) {
-        console.log(err);
-
-        alert(
-            err.response
-                ? err.response.data.message
-                : "Unable to connect to server"
-        );
+        console.log("Error fetching messages:", err);
     }
+
+}
+
+
+// First fetch old messages
+getMessages().then(function () {
+
+    // Connect to Socket.io after loading old messages
+    const socket = io("http://localhost:3000", {
+        auth: {
+            token: token
+        }
+    });
+
+    socket.on("connect", function () {
+        console.log("Connected to Socket.io:", socket.id);
+    });
+
+    socket.on("connect_error", function (err) {
+        console.log("Socket connection error:", err.message);
+    });
+
+
+    // Send message
+    messageForm.addEventListener("submit", function (e) {
+
+        e.preventDefault();
+
+        const text = messageInput.value.trim();
+
+        if (text === "") {
+            return;
+        }
+
+        socket.emit("send-message", text);
+
+        messageInput.value = "";
+
+    });
+
+
+    // Receive live messages
+    socket.on("receive-message", function (data) {
+
+        displayMessage(data);
+
+        messages.scrollTop = messages.scrollHeight;
+
+    });
+
 });
 
 
-// Search conversations.
+// Search conversations
 searchChats.addEventListener("input", function () {
 
     const searchText = searchChats.value.toLowerCase();
@@ -101,7 +163,7 @@ searchChats.addEventListener("input", function () {
 });
 
 
-// Change selected contact.
+// Change selected contact
 chatItems.forEach(function (item) {
 
     item.addEventListener("click", function () {
@@ -121,51 +183,3 @@ chatItems.forEach(function (item) {
     });
 
 });
-
-// Get all messages from database
-async function getMessages() {
-    try {
-        const response = await axios.get(
-            "http://localhost:3000/message/get",
-            {
-                headers: {
-                    Authorization: token
-                }
-            }
-        );
-
-        messages.innerHTML = "";
-
-        response.data.messages.forEach(function (data) {
-
-            const message = document.createElement("div");
-            message.className = "message sent";
-
-            const content = document.createElement("div");
-            content.className = "message-content";
-
-            content.textContent = data.message;
-
-            const time = document.createElement("small");
-
-            time.textContent = new Date(
-                data.createdAt
-            ).toLocaleTimeString([], {
-                hour: "2-digit",
-                minute: "2-digit"
-            });
-
-            content.appendChild(time);
-            message.appendChild(content);
-
-            messages.appendChild(message);
-        });
-
-        messages.scrollTop = messages.scrollHeight;
-
-    } catch (err) {
-        console.log(err);
-    }
-}
-
-getMessages();
