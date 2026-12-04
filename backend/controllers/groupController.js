@@ -5,6 +5,7 @@ const User = require("../model/user");
 const { Op } = require("sequelize");
 const sequelize = require("../utils/dbConnection");
 const Message = require("../model/message");
+const { getMediaUrl } = require("../utils/s3");
 
 exports.createGroup = async (req, res) => {
     const transaction = await sequelize.transaction();
@@ -152,7 +153,7 @@ exports.getGroupMessages = async (req, res) => {
             });
         }
 
-        // Check group membership
+        // Check whether the logged-in user belongs to this group
         const membership = await GroupMember.findOne({
             where: {
                 groupId: groupId,
@@ -174,9 +175,22 @@ exports.getGroupMessages = async (req, res) => {
             order: [["createdAt", "ASC"]]
         });
 
+        // Generate temporary S3 URLs
+        const updatedMessages = await Promise.all(
+            messages.map(async (msg) => {
+                const data = msg.toJSON();
+
+                if (data.mediaKey) {
+                    data.mediaUrl = await getMediaUrl(data.mediaKey);
+                }
+
+                return data;
+            })
+        );
+
         return res.status(200).json({
             success: true,
-            messages: messages
+            messages: updatedMessages
         });
 
     } catch (err) {

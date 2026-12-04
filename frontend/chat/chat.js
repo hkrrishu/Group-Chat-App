@@ -3,196 +3,392 @@ const messageForm = document.getElementById("messageForm");
 const messageInput = document.getElementById("messageInput");
 const searchChats = document.getElementById("searchChats");
 
+const attachBtn = document.getElementById("attachBtn");
+const fileInput = document.getElementById("fileInput");
+
 const token = localStorage.getItem("token");
 const currentUserId = Number(localStorage.getItem("userId"));
 const currentUserEmail = localStorage.getItem("email");
 
+const API_URL = "http://localhost:3000";
+
 if (!token || !currentUserEmail) {
-  window.location.href = "../login/login.html";
+    window.location.href = "../login/login.html";
 }
 
 let socket;
+
 let currentRoom = null;
 let currentGroupId = null;
+let currentOtherUserId = null;
 
-// Generate a unique room ID using two email addresses
+
+// Generate a unique personal room ID
 function generateRoomId(email1, email2) {
-  return [email1, email2].sort().join("-");
+    return [email1, email2].sort().join("-");
 }
 
-// Display a message
+
+// Display messages, images, videos and files
 function displayMessage(data) {
-  const message = document.createElement("div");
 
-  if (Number(data.userId) === currentUserId) {
-    message.className = "message sent";
-  } else {
-    message.className = "message received";
-  }
+    const message = document.createElement("div");
 
-  const content = document.createElement("div");
-  content.className = "message-content";
-  content.textContent = data.message;
+    if (Number(data.userId) === currentUserId) {
+        message.className = "message sent";
+    } else {
+        message.className = "message received";
+    }
 
-  const time = document.createElement("small");
-  time.textContent = new Date(data.createdAt).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+    const content = document.createElement("div");
+    content.className = "message-content";
 
-  content.appendChild(time);
-  message.appendChild(content);
-  messages.appendChild(message);
+    // Image message
+    if (data.type === "image" && data.mediaUrl) {
 
-  messages.scrollTop = messages.scrollHeight;
-}
+        const img = document.createElement("img");
 
-// Load messages for the selected room
-async function getMessages(roomId) {
-  try {
-    const response = await axios.get(
-      `http://localhost:3000/message/get?roomId=${encodeURIComponent(roomId)}`,
-      {
-        headers: {
-          Authorization: token,
-        },
-      },
-    );
+        img.src = data.mediaUrl;
+        img.alt = data.fileName || "Shared image";
+        img.className = "shared-image";
 
-    // Do not display an old response if the user switched rooms
-    if (currentRoom !== roomId) return;
+        content.appendChild(img);
 
-    messages.innerHTML = "";
+    }
 
-    response.data.messages.forEach(function (data) {
-      displayMessage(data);
+    // Video message
+    else if (data.type === "video" && data.mediaUrl) {
+
+        const video = document.createElement("video");
+
+        video.src = data.mediaUrl;
+        video.controls = true;
+        video.className = "shared-video";
+
+        content.appendChild(video);
+
+    }
+
+    // Other file
+    else if (data.type === "file" && data.mediaUrl) {
+
+        const link = document.createElement("a");
+
+        link.href = data.mediaUrl;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = "📎 " + (data.fileName || "Download file");
+
+        content.appendChild(link);
+
+    }
+
+    // Normal text message
+    else {
+
+        content.appendChild(
+            document.createTextNode(data.message || "")
+        );
+
+    }
+
+    const time = document.createElement("small");
+
+    time.textContent = new Date(data.createdAt).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit"
     });
-  } catch (err) {
-    console.log("Error fetching messages:", err);
-  }
+
+    content.appendChild(time);
+    message.appendChild(content);
+
+    messages.appendChild(message);
+
+    messages.scrollTop = messages.scrollHeight;
 }
+
+
+// Load personal chat history
+async function getMessages(roomId) {
+
+    try {
+
+        const response = await axios.get(
+            `${API_URL}/message/get?roomId=${encodeURIComponent(roomId)}`,
+            {
+                headers: {
+                    Authorization: token
+                }
+            }
+        );
+
+        if (currentRoom !== roomId) return;
+
+        messages.innerHTML = "";
+
+        response.data.messages.forEach(function (data) {
+            displayMessage(data);
+        });
+
+    } catch (err) {
+
+        console.log("Error fetching messages:", err);
+
+    }
+}
+
 
 // Connect to Socket.IO
-socket = io("http://localhost:3000", {
-  auth: {
-    token: token,
-  },
+socket = io(API_URL, {
+    auth: {
+        token: token
+    }
 });
 
+
+// Rejoin the correct chat after reconnecting
 socket.on("connect", function () {
-  console.log("Connected to Socket.IO:", socket.id);
 
-  // Rejoin the previous room after reconnecting
-  if (currentRoom) {
-    socket.emit("join-room", currentRoom);
-  }
+    console.log("Connected to Socket.IO:", socket.id);
+
+    if (currentRoom) {
+        socket.emit("join-room", currentRoom);
+    }
+
+    if (currentGroupId) {
+        socket.emit("join-group", currentGroupId);
+    }
+
 });
+
 
 socket.on("connect_error", function (err) {
-  console.log("Socket connection error:", err.message);
+    console.log("Socket connection error:", err.message);
 });
 
-// Find user and join their personal room
+
+// Search and open personal chat
 searchChats.addEventListener("keydown", async function (e) {
-  if (e.key !== "Enter") return;
 
-  e.preventDefault();
+    if (e.key !== "Enter") return;
 
-  const otherEmail = searchChats.value.trim();
+    e.preventDefault();
 
-  if (!otherEmail) return;
+    const otherEmail = searchChats.value.trim();
 
-  try {
-    const response = await axios.get(
-      `http://localhost:3000/user/find?email=${encodeURIComponent(otherEmail)}`,
-      {
-        headers: {
-          Authorization: token,
-        },
-      },
-    );
+    if (!otherEmail) return;
 
-    const otherUser = response.data.user;
+    try {
 
-    // Generate the unique room ID
-    const roomId = generateRoomId(currentUserEmail, otherUser.email);
+        const response = await axios.get(
+            `${API_URL}/user/find?email=${encodeURIComponent(otherEmail)}`,
+            {
+                headers: {
+                    Authorization: token
+                }
+            }
+        );
 
-    // Leave the previous room
-    // Leave the previously opened group
-    if (currentGroupId) {
-      socket.emit("leave-group", currentGroupId);
-      currentGroupId = null;
+        const otherUser = response.data.user;
+
+        if (Number(otherUser.id) === currentUserId) {
+            alert("You cannot chat with yourself.");
+            return;
+        }
+
+        const roomId = generateRoomId(
+            currentUserEmail,
+            otherUser.email
+        );
+
+        // Leave previous personal room
+        if (currentRoom) {
+            socket.emit("leave-room", currentRoom);
+        }
+
+        // Leave previous group
+        if (currentGroupId) {
+            socket.emit("leave-group", currentGroupId);
+        }
+
+        currentRoom = roomId;
+        currentGroupId = null;
+        currentOtherUserId = otherUser.id;
+
+        localStorage.setItem("roomName", roomId);
+        localStorage.setItem("otherUserEmail", otherUser.email);
+
+        document.getElementById("headerName").innerText =
+            otherUser.name;
+
+        document.getElementById("headerAvatar").innerText =
+            otherUser.name.charAt(0).toUpperCase();
+
+        messages.innerHTML = "";
+
+        socket.emit("join-room", roomId);
+
+        await getMessages(roomId);
+
+        searchChats.value = "";
+
+        console.log("Joined personal room:", roomId);
+
+    } catch (err) {
+
+        alert(
+            err.response
+                ? err.response.data.message
+                : "Unable to connect to server"
+        );
+
     }
 
-    // Leave the previous personal room
-    if (currentRoom) {
-      socket.emit("join-room", currentRoom);
-    }
-
-    if (currentGroupId) {
-      socket.emit("join-group", currentGroupId);
-    }
-
-    // Set the new room
-    currentRoom = roomId;
-
-    localStorage.setItem("roomName", roomId);
-    localStorage.setItem("otherUserEmail", otherUser.email);
-
-    // Update chat header
-    document.getElementById("headerName").innerText = otherUser.name;
-    document.getElementById("headerAvatar").innerText = otherUser.name
-      .charAt(0)
-      .toUpperCase();
-
-    // Join the new room
-    socket.emit("join-room", roomId);
-
-    // Clear old messages and load this room's messages
-    messages.innerHTML = "";
-    await getMessages(roomId);
-
-    searchChats.value = "";
-
-    console.log("Joined room:", roomId);
-  } catch (err) {
-    alert(
-      err.response ? err.response.data.message : "Unable to connect to server",
-    );
-  }
 });
 
-// Send message to the selected room
+
+// Send normal text message
 messageForm.addEventListener("submit", function (e) {
-  e.preventDefault();
 
-  const text = messageInput.value.trim();
+    e.preventDefault();
 
-  if (!text) return;
+    const text = messageInput.value.trim();
 
-  if (currentGroupId) {
-    socket.emit("send-group-message", {
-      message: text,
-    });
-  } else if (currentRoom) {
-    socket.emit("sendMessage", {
-      message: text,
-    });
-  } else {
-    alert("Open a personal chat or group first.");
-    return;
-  }
+    if (!text) return;
 
-  messageInput.value = "";
+    if (currentGroupId) {
+
+        socket.emit("send-group-message", {
+            message: text
+        });
+
+    } else if (currentRoom) {
+
+        socket.emit("sendMessage", {
+            message: text
+        });
+
+    } else {
+
+        alert("Open a personal chat or group first.");
+        return;
+
+    }
+
+    messageInput.value = "";
+
 });
 
-// Receive messages from the selected room
+
+// Receive personal messages
 socket.on("Message", function (data) {
-  // Ignore messages from other rooms
-  if (data.roomId !== currentRoom) return;
 
-  displayMessage(data);
+    if (data.roomId !== currentRoom) return;
+
+    displayMessage(data);
+
 });
+
+
+// Receive group messages
+socket.on("GroupMessage", function (data) {
+
+    if (!currentGroupId) return;
+
+    if (data.roomId !== `group-${currentGroupId}`) return;
+
+    displayMessage(data);
+
+});
+
+
+// -----------------------------
+// FILE UPLOAD FUNCTIONALITY
+// -----------------------------
+
+// Open file selector
+attachBtn.addEventListener("click", function () {
+    fileInput.click();
+});
+
+
+// Upload selected file
+fileInput.addEventListener("change", async function () {
+
+    const file = fileInput.files[0];
+
+    if (!file) return;
+
+    if (!currentRoom && !currentGroupId) {
+
+        alert("Open a chat first.");
+
+        fileInput.value = "";
+
+        return;
+    }
+
+    const formData = new FormData();
+
+    formData.append("file", file);
+
+    // Identify chat type
+    if (currentGroupId) {
+
+        formData.append("chatType", "group");
+        formData.append("groupId", currentGroupId);
+
+    } else {
+
+        formData.append("chatType", "personal");
+        formData.append("otherUserId", currentOtherUserId);
+
+    }
+
+    try {
+
+        attachBtn.disabled = true;
+        attachBtn.textContent = "…";
+
+        const response = await axios.post(
+            `${API_URL}/media/upload`,
+            formData,
+            {
+                headers: {
+                    Authorization: token
+                }
+            }
+        );
+
+        console.log("File uploaded:", response.data);
+
+        // The server broadcasts the message through Socket.IO.
+        // Therefore, don't manually display it again here.
+
+    } catch (err) {
+
+        console.log("Upload error:", err);
+
+        alert(
+            err.response?.data?.message ||
+            "File upload failed"
+        );
+
+    } finally {
+
+        attachBtn.disabled = false;
+        attachBtn.textContent = "＋";
+
+        fileInput.value = "";
+
+    }
+
+});
+
+
+// -----------------------------
+// GROUP CHAT FUNCTIONALITY
+// -----------------------------
 
 const createGroupBtn = document.getElementById("createGroupBtn");
 const createGroupDialog = document.getElementById("createGroupDialog");
@@ -200,159 +396,184 @@ const createGroupForm = document.getElementById("createGroupForm");
 const cancelGroupBtn = document.getElementById("cancelGroupBtn");
 const groupList = document.getElementById("groupList");
 
+
 // Open group creation dialog
 createGroupBtn.addEventListener("click", function () {
-  createGroupDialog.showModal();
+    createGroupDialog.showModal();
 });
+
 
 // Close group creation dialog
 cancelGroupBtn.addEventListener("click", function () {
-  createGroupDialog.close();
-});
-
-// Create a new group
-createGroupForm.addEventListener("submit", async function (e) {
-  e.preventDefault();
-
-  const name = document.getElementById("groupName").value.trim();
-
-  const emails = document
-    .getElementById("groupEmails")
-    .value.split(",")
-    .map((email) => email.trim())
-    .filter((email) => email);
-
-  try {
-    const response = await axios.post(
-      "http://localhost:3000/group/create",
-      {
-        name: name,
-        emails: emails,
-      },
-      {
-        headers: {
-          Authorization: token,
-        },
-      },
-    );
-
-    alert("Group created successfully!");
-
-    createGroupForm.reset();
     createGroupDialog.close();
-
-    // Refresh group list
-    await loadGroups();
-
-    // Open the newly created group
-    openGroup(response.data.group);
-  } catch (err) {
-    alert(err.response ? err.response.data.message : "Unable to create group");
-  }
 });
 
-// Load all groups belonging to the logged-in user
+
+// Create a group
+createGroupForm.addEventListener("submit", async function (e) {
+
+    e.preventDefault();
+
+    const name = document.getElementById("groupName").value.trim();
+
+    const emails = document.getElementById("groupEmails")
+        .value
+        .split(",")
+        .map(email => email.trim())
+        .filter(email => email);
+
+    try {
+
+        const response = await axios.post(
+            `${API_URL}/group/create`,
+            {
+                name: name,
+                emails: emails
+            },
+            {
+                headers: {
+                    Authorization: token
+                }
+            }
+        );
+
+        alert("Group created successfully!");
+
+        createGroupForm.reset();
+        createGroupDialog.close();
+
+        await loadGroups();
+
+        await openGroup(response.data.group);
+
+    } catch (err) {
+
+        alert(
+            err.response
+                ? err.response.data.message
+                : "Unable to create group"
+        );
+
+    }
+
+});
+
+
+// Load all groups
 async function loadGroups() {
-  try {
-    const response = await axios.get("http://localhost:3000/group/all", {
-      headers: {
-        Authorization: token,
-      },
-    });
 
-    groupList.innerHTML = "";
+    try {
 
-    response.data.groups.forEach(function (group) {
-      const button = document.createElement("button");
+        const response = await axios.get(
+            `${API_URL}/group/all`,
+            {
+                headers: {
+                    Authorization: token
+                }
+            }
+        );
 
-      button.className = "chat-item";
-      button.type = "button";
+        groupList.innerHTML = "";
 
-      const avatar = document.createElement("div");
-      avatar.className = "chat-avatar blue";
-      avatar.textContent = group.name.charAt(0).toUpperCase();
+        response.data.groups.forEach(function (group) {
 
-      const details = document.createElement("div");
-      details.className = "chat-details";
+            const button = document.createElement("button");
 
-      const name = document.createElement("strong");
-      name.textContent = group.name;
+            button.className = "chat-item";
+            button.type = "button";
 
-      details.appendChild(name);
-      button.appendChild(avatar);
-      button.appendChild(details);
+            const avatar = document.createElement("div");
 
-      button.addEventListener("click", function () {
-        openGroup(group);
-      });
+            avatar.className = "chat-avatar blue";
+            avatar.textContent = group.name.charAt(0).toUpperCase();
 
-      groupList.appendChild(button);
-    });
-  } catch (err) {
-    console.log("Error loading groups:", err);
-  }
+            const details = document.createElement("div");
+
+            details.className = "chat-details";
+
+            const name = document.createElement("strong");
+
+            name.textContent = group.name;
+
+            details.appendChild(name);
+
+            button.appendChild(avatar);
+            button.appendChild(details);
+
+            button.addEventListener("click", function () {
+                openGroup(group);
+            });
+
+            groupList.appendChild(button);
+
+        });
+
+    } catch (err) {
+
+        console.log("Error loading groups:", err);
+
+    }
+
 }
+
 
 // Open a group conversation
 async function openGroup(group) {
-  // Leave previous personal chat
-  if (currentRoom) {
-    socket.emit("leave-room", currentRoom);
+
+    // Leave previous personal chat
+    if (currentRoom) {
+        socket.emit("leave-room", currentRoom);
+    }
+
+    // Leave previous group
+    if (currentGroupId) {
+        socket.emit("leave-group", currentGroupId);
+    }
+
     currentRoom = null;
-  }
+    currentOtherUserId = null;
+    currentGroupId = group.id;
 
-  // Leave previously opened group
-  if (currentGroupId) {
-    socket.emit("leave-group", currentGroupId);
-  }
+    document.getElementById("headerName").innerText = group.name;
 
-  currentGroupId = group.id;
+    document.getElementById("headerAvatar").innerText =
+        group.name.charAt(0).toUpperCase();
 
-  document.getElementById("headerName").innerText = group.name;
-  document.getElementById("headerAvatar").innerText = group.name
-    .charAt(0)
-    .toUpperCase();
+    messages.innerHTML = "";
 
-  messages.innerHTML = "";
+    socket.emit("join-group", group.id);
 
-  // Join the group room
-  socket.emit("join-group", group.id);
+    try {
 
-  // Load previous group messages
-  try {
-    const response = await axios.get(
-      `http://localhost:3000/group/${group.id}/messages`,
-      {
-        headers: {
-          Authorization: token,
-        },
-      },
-    );
+        const response = await axios.get(
+            `${API_URL}/group/${group.id}/messages`,
+            {
+                headers: {
+                    Authorization: token
+                }
+            }
+        );
 
-    // Avoid showing messages from a group that is no longer open
-    if (currentGroupId !== group.id) return;
+        if (currentGroupId !== group.id) return;
 
-    response.data.messages.forEach(function (data) {
-      displayMessage(data);
-    });
-  } catch (err) {
-    console.log("Error loading group messages:", err);
-  }
+        response.data.messages.forEach(function (data) {
+            displayMessage(data);
+        });
+
+    } catch (err) {
+
+        console.log("Error loading group messages:", err);
+
+    }
+
 }
 
-// Receive group messages
-socket.on("GroupMessage", function (data) {
-  if (!currentGroupId) return;
 
-  if (data.roomId !== `group-${currentGroupId}`) return;
-
-  displayMessage(data);
-});
-
-// Show group-related errors
+// Show group errors
 socket.on("group-error", function (message) {
-  alert(message);
+    alert(message);
 });
 
-// Load groups when the page opens
+
+// Load groups when page opens
 loadGroups();

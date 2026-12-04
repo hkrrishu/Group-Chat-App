@@ -153,7 +153,16 @@
 
         <!-- Message input -->
         <form class="message-form" id="messageForm">
-          <button type="button" class="attach-btn">＋</button>
+          <button
+            type="button"
+            class="attach-btn"
+            id="attachBtn"
+            title="Attach file"
+          >
+            ＋
+          </button>
+
+          <input type="file" id="fileInput" hidden />
 
           <input
             type="text"

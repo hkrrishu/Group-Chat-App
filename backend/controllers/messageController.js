@@ -1,5 +1,6 @@
-
 const Message = require("../model/message");
+const User = require("../model/user");
+const { getMediaUrl } = require("../utils/s3");
 
 exports.sendMessage = async (req, res) => {
     try {
@@ -33,6 +34,7 @@ exports.sendMessage = async (req, res) => {
     }
 };
 
+
 exports.getMessages = async (req, res) => {
     try {
         const roomId = req.query.roomId;
@@ -44,6 +46,42 @@ exports.getMessages = async (req, res) => {
             });
         }
 
+        // Find the logged-in user
+        const currentUser = await User.findByPk(req.user.userId);
+
+        if (!currentUser) {
+            return res.status(401).json({
+                success: false,
+                message: "User not found"
+            });
+        }
+
+        // Check whether this room belongs to a conversation
+        // involving the logged-in user.
+        const users = await User.findAll({
+            attributes: ["id", "email"]
+        });
+
+        const validRoom = users.some((user) => {
+            if (user.id === currentUser.id) {
+                return false;
+            }
+
+            const expectedRoomId = [
+                currentUser.email,
+                user.email
+            ].sort().join("-");
+
+            return expectedRoomId === roomId;
+        });
+
+        if (!validRoom) {
+            return res.status(403).json({
+                success: false,
+                message: "You cannot access this conversation"
+            });
+        }
+
         const messages = await Message.findAll({
             where: {
                 roomId: roomId
@@ -51,13 +89,26 @@ exports.getMessages = async (req, res) => {
             order: [["createdAt", "ASC"]]
         });
 
+        // Generate fresh S3 URLs for media messages
+        const updatedMessages = await Promise.all(
+            messages.map(async (msg) => {
+                const data = msg.toJSON();
+
+                if (data.mediaKey) {
+                    data.mediaUrl = await getMediaUrl(data.mediaKey);
+                }
+
+                return data;
+            })
+        );
+
         return res.status(200).json({
             success: true,
-            messages: messages
+            messages: updatedMessages
         });
 
     } catch (err) {
-        console.log(err);
+        console.log("Get messages error:", err);
 
         return res.status(500).json({
             success: false,

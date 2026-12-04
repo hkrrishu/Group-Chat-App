@@ -455,3 +455,33 @@ input {
     margin: 12px;
   }
 }
+
+/* Shared media */
+
+.shared-image {
+    display: block;
+    max-width: 250px;
+    max-height: 250px;
+    width: auto;
+    height: auto;
+    border-radius: 10px;
+    object-fit: contain;
+}
+
+.shared-video {
+    display: block;
+    width: 280px;
+    max-width: 100%;
+    border-radius: 10px;
+}
+
+.message-content a {
+    color: white;
+    text-decoration: underline;
+    overflow-wrap: anywhere;
+}
+
+.attach-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
