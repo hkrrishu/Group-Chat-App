@@ -2,23 +2,26 @@
 const socketAuth = require("./middleware");
 const chatHandler = require("./handlers/chat");
 const personalChatHandler = require("./handlers/personalChat");
+const groupChatHandler = require("./handlers/groupChat");
 
 module.exports = (io) => {
 
-    // Apply authentication middleware
+    // Authenticate Socket.IO connections
     socketAuth(io);
 
-    // Handle new connections
     io.on("connection", (socket) => {
 
         console.log("User connected:", socket.user.name);
 
-        // Handle chat events
+        // Existing normal chat
         chatHandler(socket, io);
 
+        // Existing personal chat
         personalChatHandler(socket, io);
 
-        // Handle disconnection
+        // New group chat
+        groupChatHandler(socket, io);
+
         socket.on("disconnect", () => {
             console.log("User disconnected:", socket.user.name);
         });

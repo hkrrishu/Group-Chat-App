@@ -10,6 +10,7 @@ const sequelize = require("./utils/dbConnection");
 
 const userRoute = require("./routes/userRoute");
 const messageRoute = require("./routes/messageRoute");
+const groupRoute = require("./routes/groupRoute");
 
 const socketIO = require("./socket-io");
 
@@ -30,6 +31,7 @@ app.use(express.json());
 
 app.use("/user", userRoute);
 app.use("/message", messageRoute);
+app.use("/group", groupRoute);
 
 // Handle user connections
 socketIO(io);

@@ -12,7 +12,7 @@
       <aside class="sidebar">
         <div class="sidebar-header">
           <a href="../index.html" class="logo">✦ NexChat</a>
-          <button class="icon-btn">＋</button>
+          <button class="icon-btn" id="createGroupBtn">＋</button>
         </div>
 
         <div class="profile">
@@ -34,6 +34,9 @@
             placeholder="Enter user email and press Enter"
           />
         </div>
+
+        <div class="section-title">GROUPS</div>
+        <div class="chat-list" id="groupList"></div>
 
         <div class="section-title">MESSAGES</div>
 
@@ -164,6 +167,56 @@
           <button type="submit" class="send-btn">➤</button>
         </form>
       </section>
+
+      <dialog
+        id="createGroupDialog"
+        style="
+          border: 1px solid #555;
+          border-radius: 12px;
+          padding: 24px;
+          max-width: 400px;
+          width: 90%;
+        "
+      >
+        <form id="createGroupForm">
+          <h2>Create Group</h2>
+
+          <label for="groupName">Group name</label>
+          <input
+            type="text"
+            id="groupName"
+            placeholder="Enter group name"
+            required
+            style="width: 100%; padding: 10px; margin: 8px 0 16px"
+          />
+
+          <label for="groupEmails">Member emails</label>
+          <textarea
+            id="groupEmails"
+            placeholder="rahul@gmail.com, aman@gmail.com"
+            required
+            rows="4"
+            style="width: 100%; padding: 10px; margin: 8px 0 16px"
+          ></textarea>
+
+          <p style="font-size: 12px; color: gray">
+            Enter multiple emails separated by commas. You will automatically be
+            added as the group creator.
+          </p>
+
+          <div
+            style="
+              display: flex;
+              justify-content: flex-end;
+              gap: 10px;
+              margin-top: 16px;
+            "
+          >
+            <button type="button" id="cancelGroupBtn">Cancel</button>
+            <button type="submit">Create Group</button>
+          </div>
+        </form>
+      </dialog>
     </main>
 
     <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
