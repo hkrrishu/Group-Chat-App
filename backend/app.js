@@ -11,8 +11,7 @@ const sequelize = require("./utils/dbConnection");
 const userRoute = require("./routes/userRoute");
 const messageRoute = require("./routes/messageRoute");
 
-const socketAuth = require("./socket_io/middleware");
-const chatHandler = require("./socket_io/handlers/chat");
+const socketIO = require("./socket-io");
 
 const app = express();
 
@@ -32,19 +31,8 @@ app.use(express.json());
 app.use("/user", userRoute);
 app.use("/message", messageRoute);
 
-// Socket authentication
-socketAuth(io);
-
 // Handle user connections
-io.on("connection", (socket) => {
-  console.log("User connected:", socket.user.name);
-
-  chatHandler(socket, io);
-
-  socket.on("disconnect", () => {
-    console.log("User disconnected:", socket.user.name);
-  });
-});
+socketIO(io);
 
 sequelize
   .sync()
