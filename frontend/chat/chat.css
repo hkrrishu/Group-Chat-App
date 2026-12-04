@@ -485,3 +485,72 @@ input {
     opacity: 0.5;
     cursor: not-allowed;
 }
+
+
+/* AI Suggestions */
+
+.ai-assist {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 0 23px;
+}
+
+.typing-suggestions,
+.smart-replies {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.ai-suggestion {
+    padding: 7px 12px;
+    border: 1px solid rgba(166, 139, 255, 0.35);
+    border-radius: 20px;
+    background: rgba(143, 119, 232, 0.12);
+    color: #d5c8ff;
+    font-size: 11px;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.ai-suggestion:hover {
+    background: rgba(143, 119, 232, 0.3);
+    color: white;
+}
+
+.ai-label {
+    color: #8895ad;
+    font-size: 10px;
+    width: 100%;
+    margin-bottom: 2px;
+}
+
+.ai-settings {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+    padding: 0 23px;
+    color: #8995ad;
+    font-size: 10px;
+}
+
+.ai-settings select {
+    padding: 5px 8px;
+    border-radius: 7px;
+    border: 1px solid rgba(255,255,255,0.12);
+    background: #202c46;
+    color: white;
+    font-size: 10px;
+}
+
+@media (max-width: 760px) {
+    .ai-assist {
+        padding: 0 12px;
+    }
+
+    .ai-settings {
+        padding: 0 12px;
+    }
+}

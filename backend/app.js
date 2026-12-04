@@ -19,6 +19,7 @@ const mediaRoute = require("./routes/mediaRoute");
 
 const socketIO = require("./socket-io");
 const startArchiveJob = require("./utils/archiveScheduler");
+const aiRoute = require("./routes/aiRoute");
 
 const app = express();
 const server = http.createServer(app);
@@ -38,6 +39,7 @@ app.use("/user", userRoute);
 app.use("/message", messageRoute);
 app.use("/group", groupRoute);
 app.use("/media", mediaRoute);
+app.use("/ai", aiRoute);
 
 socketIO(io);
 

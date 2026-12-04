@@ -152,6 +152,15 @@
         </div>
 
         <!-- Message input -->
+        <div class="ai-settings">
+          <span>AI tone:</span>
+
+          <select id="aiTone">
+            <option value="casual">Casual</option>
+            <option value="friendly">Friendly</option>
+            <option value="formal">Formal</option>
+          </select>
+        </div>
         <form class="message-form" id="messageForm">
           <button
             type="button"
@@ -164,6 +173,14 @@
 
           <input type="file" id="fileInput" hidden />
 
+          <!-- AI suggestions -->
+          <div class="ai-assist">
+            <div id="typingSuggestions" class="typing-suggestions"></div>
+
+            <div id="smartReplies" class="smart-replies"></div>
+          </div>
+
+          <!-- Message input -->
           <input
             type="text"
             id="messageInput"
