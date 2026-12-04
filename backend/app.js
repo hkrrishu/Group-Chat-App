@@ -11,6 +11,7 @@ const sequelize = require("./utils/dbConnection");
 const userRoute = require("./routes/userRoute");
 const messageRoute = require("./routes/messageRoute");
 const groupRoute = require("./routes/groupRoute");
+const mediaRoute = require("./routes/mediaRoute");
 
 const socketIO = require("./socket-io");
 
@@ -25,6 +26,7 @@ const io = new Server(server, {
     origin: "*",
   },
 });
+app.set("io", io);
 
 app.use(cors());
 app.use(express.json());
@@ -41,8 +43,8 @@ sequelize
   .then(() => {
     console.log("Database connected successfully");
 
-    server.listen(3000, () => {
-      console.log("Server running on port 3000");
+    server.listen(process.env.PORT, () => {
+      console.log(`Server running on port ${process.env.PORT}`);
     });
   })
   .catch((err) => {
