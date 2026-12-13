@@ -1,15 +1,12 @@
-const express = require("express");
-const router = express.Router();
-
-const authenticate = require("../middleware/auth");
+const router = require("express").Router();
+const c = require("../controllers/mediaController");
 const upload = require("../middleware/upload");
-const mediaController = require("../controllers/mediaController");
-
-router.post(
-    "/upload",
-    authenticate,
-    upload.single("file"),
-    mediaController.uploadMedia
-);
-
+const { limit } = require("../middleware/rateLimit");
+router.use(require("../middleware/auth").auth);
+router.get("/avatar/:kind/:key", c.avatar);
+router.get("/:room/:id", c.link);
+router.use(limit("upload", 15));
+router.post("/upload", upload(false, c.upload));
+router.post("/avatar{/:room}", upload(true, c.set));
+router.delete("/avatar{/:room}", c.set);
 module.exports = router;

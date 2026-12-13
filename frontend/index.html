@@ -1,99 +1,159 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>NexChat | Stay Connected</title>
-    <link rel="stylesheet" href="index.css" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>NexChat — Direct and group messaging</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/base.css" />
+    <link rel="stylesheet" href="/index.css" />
+    <script type="module" src="/index.js"></script>
   </head>
   <body>
-    <nav class="navbar">
-      <a href="index.html" class="logo">✦ NexChat</a>
-
-      <div class="nav-links">
-        <a href="login/login.html" id="loginLink">Log in</a>
-        <a href="signup/signup.html" class="nav-btn" id="signupLink">
-          Get Started
-        </a>
-      </div>
-    </nav>
-
-    <main class="hero">
-      <div class="hero-content">
-        <span class="tag">YOUR SPACE. YOUR PEOPLE.</span>
-
-        <h1>
-          Conversations<br />
-          that bring us<br />
-          <span>closer.</span>
-        </h1>
-
-        <p>
-          Connect, share and stay close to the people who matter. Your
-          conversations are just one message away.
-        </p>
-
-        <div class="hero-buttons">
-          <a href="signup/signup.html" class="primary-btn" id="mainAction">
-            Get Started <span>→</span>
-          </a>
-
-          <a href="login/login.html" class="secondary-btn" id="secondAction">
-            I already have an account
-          </a>
+    <header>
+      <nav class="wrap line">
+        <a class="brand" href="/">NexChat</a>
+        <div id="links">
+          <a href="#preview">Product</a><a href="#features">Features</a
+          ><a href="#intelligence">Intelligence</a>
         </div>
-
-        <div class="bottom-note">
-          <span>✦</span> Made for meaningful connections.
+        <div class="actions">
+          <a class="signin" href="/login/login.html">Sign in</a
+          ><a class="btn start" href="/signup/signup.html"
+            >Get started <span data-icon="arrow-up-right"></span></a
+          ><button
+            id="menu"
+            class="square"
+            aria-label="Toggle navigation"
+            aria-expanded="false"
+            aria-controls="links"
+            data-icon="menu"
+          ></button>
         </div>
-      </div>
-
-      <div class="preview-section">
-        <div class="chat-preview">
-          <div class="preview-header">
-            <div class="avatar">A</div>
-
-            <div>
-              <h3>Alex Morgan</h3>
-              <span>● Online now</span>
-            </div>
-          </div>
-
-          <div class="preview-messages">
-            <div class="received">
-              Hey! How's your day going?
-              <small>10:41 AM</small>
-            </div>
-
-            <div class="sent">
-              Pretty good! Just finished my work.
-              <small>10:42 AM ✓✓</small>
-            </div>
-
-            <div class="received">
-              Coffee later? ☕
-              <small>10:43 AM</small>
-            </div>
-
-            <div class="sent">
-              Absolutely! Let's do it.
-              <small>10:44 AM ✓✓</small>
-            </div>
-          </div>
-
-          <div class="preview-input">
-            <span>Write a message...</span>
-            <button type="button">➤</button>
+      </nav>
+    </header>
+    <main>
+      <section class="hero">
+        <div class="sky" aria-hidden="true"><canvas></canvas></div>
+        <div class="intro wrap">
+          <a href="#intelligence" class="badge"
+            ><span data-icon="sparkles"></span> Meet NexChat Intelligence
+            <span data-icon="chevron-right"></span
+          ></a>
+          <h1>
+            <span><b>Every conversation.</b></span
+            ><span><b>One shared space.</b></span>
+          </h1>
+          <p>
+            Go from a quick hello to a whole group in sync. Bring messages,
+            files and thoughtful AI writing tools together in NexChat.
+          </p>
+          <div class="actions">
+            <a class="btn primary start" href="/signup/signup.html"
+              >Start chatting <span data-icon="arrow-right"></span></a
+            ><a class="btn" href="#preview" data-icon="circle-play"
+              >Explore the demo</a
+            >
           </div>
         </div>
-      </div>
+        <section
+          id="preview"
+          aria-label="Interactive product demonstration"
+          class="wrap"
+        >
+          <div class="demo">
+            <div class="bar line">
+              <span class="lights"><i></i><i></i><i></i></span
+              ><span class="label">Interactive demo · Sample messages</span
+              ><button
+                id="play"
+                aria-label="Pause demo"
+                class="square"
+              ></button>
+            </div>
+            <div class="mock">
+              <div class="mockrail">
+                <img alt="" src="/mark.svg" /><span
+                  data-icon="messages-square"
+                ></span
+                ><span data-icon="users"></span
+                ><span data-icon="archive"></span>
+              </div>
+              <div class="inbox">
+                <h3>Messages</h3>
+                <div id="options"></div>
+              </div>
+              <div id="stage"></div>
+            </div>
+          </div>
+        </section>
+      </section>
+      <section id="features" class="wrap section revealblock">
+        <div class="eyebrow">Inside NexChat</div>
+        <h2>Stay close, even when<br />the chat moves fast.</h2>
+        <div class="features">
+          <article>
+            <div class="art signals">
+              <i></i><i></i><i></i><span data-icon="message-circle"></span>
+            </div>
+            <h3>One to one</h3>
+            <p>
+              Find a friend by username. Reply to a specific message or send a
+              reaction when a few words would be too many.
+            </p>
+          </article>
+          <article>
+            <div class="art rings"><span data-icon="users"></span></div>
+            <h3>Keep groups together</h3>
+            <p>
+              Gather the people you need, pin busy threads and mute a group when
+              you want some quiet.
+            </p>
+          </article>
+          <article>
+            <div class="art files">
+              <span data-icon="image"></span><span data-icon="film"></span
+              ><span data-icon="file-text"></span>
+            </div>
+            <h3>More than text</h3>
+            <p>
+              Share photos, clips and documents with a caption. Open shared
+              files from the conversation details.
+            </p>
+          </article>
+        </div>
+      </section>
+      <section id="intelligence" class="wrap section revealblock">
+        <div class="copy">
+          <div class="eyebrow">NexChat Intelligence</div>
+          <h2>Find the words.</h2>
+          <p>
+            Ask for a shorter draft, a fresh reply or a recap of recent
+            messages. Gemini only processes content when you choose an AI
+            action. You decide what to send.
+          </p>
+        </div>
+        <div class="sample">
+          <small>Writing demo · Sample text</small>
+          <p id="example">
+            I was wondering if you might have some time to meet tomorrow
+            morning?
+          </p>
+          <button class="btn" id="rewrite" data-icon="sparkles">
+            Show concise version
+          </button>
+        </div>
+      </section>
+      <section class="end revealblock">
+        <h2>Who’s on your mind?</h2>
+        <a class="btn primary start" href="/signup/signup.html"
+          >Start a conversation <span data-icon="arrow-right"></span
+        ></a>
+      </section>
     </main>
-
-    <footer>
-      <span>© 2026 NexChat</span>
-      <span>Stay connected, always.</span>
+    <footer class="wrap line">
+      <a href="/" class="brand">NexChat</a><span>© 2026 NexChat</span
+      ><a href="#top">Back to top ↑</a>
     </footer>
-
-    <script src="index.js"></script>
   </body>
 </html>

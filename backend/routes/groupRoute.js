@@ -1,12 +1,9 @@
-
-const express = require("express");
-const groupController = require("../controllers/groupController");
-const authenticate = require("../middleware/auth");
-
-const router = express.Router();
-
-router.post("/create", authenticate, groupController.createGroup);
-router.get("/all", authenticate, groupController.getGroups);
-router.get("/:groupId/messages", authenticate, groupController.getGroupMessages);
-
+const router = require("express").Router();
+const c = require("../controllers/groupController");
+router.use(
+  require("../middleware/auth").auth,
+  require("../middleware/rateLimit").limit("group", 30),
+);
+router.post("/create", c.create);
+router.patch("/:room", c.manage);
 module.exports = router;

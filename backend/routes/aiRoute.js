@@ -1,22 +1,7 @@
-
-const express = require("express");
-
-const router = express.Router();
-
-const authenticate = require("../middleware/auth");
-
-const aiController = require("../controllers/aiController");
-
+const router = require("express").Router();
 router.post(
-    "/typing-suggestions",
-    authenticate,
-    aiController.getPredictiveSuggestions
+  "/assist",
+  require("../middleware/auth").auth,
+  require("../controllers/aiController").assist,
 );
-
-router.post(
-    "/smart-replies",
-    authenticate,
-    aiController.getSmartReplies
-);
-
 module.exports = router;

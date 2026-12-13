@@ -1,701 +1,397 @@
-
-const messages = document.getElementById("messages");
-const messageForm = document.getElementById("messageForm");
-const messageInput = document.getElementById("messageInput");
-const searchChats = document.getElementById("searchChats");
-
-const attachBtn = document.getElementById("attachBtn");
-const fileInput = document.getElementById("fileInput");
-
-const token = localStorage.getItem("token");
-const currentUserId = Number(localStorage.getItem("userId"));
-const currentUserEmail = localStorage.getItem("email");
-
-const API_URL = "http://localhost:3000";
-
-if (!token || !currentUserEmail) {
-  window.location.href = "../login/login.html";
-}
-
-let socket;
-
-let currentRoom = null;
-let currentGroupId = null;
-let currentOtherUserId = null;
-
-// ---------------------------------------
-// GEMINI AI CHAT SUGGESTIONS
-// ---------------------------------------
-
-const typingSuggestions = document.getElementById("typingSuggestions");
-const smartReplies = document.getElementById("smartReplies");
-const aiTone = document.getElementById("aiTone");
-
-let typingTimer = null;
-let typingRequestId = 0;
-let replyRequestId = 0;
-
-// Get recent chat messages for Gemini
-function getRecentChatContext() {
-  const messageElements = messages.querySelectorAll(".message");
-
-  const recentMessages = [];
-
-  messageElements.forEach(function (element) {
-    const content = element.querySelector(".message-content");
-
-    if (content) {
-      recentMessages.push(content.innerText.trim());
+import {
+  $,
+  all,
+  node,
+  api,
+  avatar,
+  button,
+  icon,
+  logout,
+  session,
+  requireSession,
+  toast,
+} from "/shared.js";
+import { discover, identity } from "./discovery.js";
+import { details } from "./details.js";
+import { realtime, notifications } from "./socket.js";
+import { composer } from "./composer.js";
+import { timeline, time } from "./timeline.js";
+const account = await requireSession();
+if (account) init(account);
+function init(account) {
+  const uid = account.user.id,
+    list = $("#list"),
+    filter = $("#filter"),
+    status = $("#connection");
+  const notify = notifications();
+  let rooms = [],
+    selected,
+    kind = "all",
+    request = 0,
+    latest,
+    connected = false,
+    timer,
+    readPending = 0;
+  const typing = new Map();
+  const room = () => rooms.find((r) => r.id === selected);
+  const feed = timeline(
+    uid,
+    room,
+    (m) => editor.reply(m),
+    markRead,
+    (m) => editor.resolve(m),
+  );
+  const editor = composer(
+    account,
+    () => selected,
+    (...args) => emit(...args),
+    feed.merge,
+    feed.scroll,
+    schedule,
+  );
+  function render() {
+    const query = filter.value.trim().toLowerCase();
+    const matches = rooms.filter(
+      (r) =>
+        (kind === "archived" ? r.archived : !r.archived) &&
+        (kind !== "groups" || r.ownerId) &&
+        (kind !== "direct" || !r.ownerId) &&
+        (kind !== "unread" || +r.unread) &&
+        [r.name, r.peer?.username, r.preview, r.fileName].some((s) =>
+          s?.toLowerCase().includes(query.replace(/^@/, "")),
+        ),
+    );
+    list.replaceChildren();
+    for (const r of matches) {
+      const b = button(r.name, () => open(r.id), null, "threadItem");
+      b.classList.toggle("selected", r.id === selected);
+      const face = node("div", "face");
+      face.append(avatar(r));
+      if (r.peer?.online) face.classList.add("online");
+      if (r.ownerId) face.classList.add("group");
+      const info = node("span", "names"),
+        top = node("span", "line"),
+        foot = node("span", "line");
+      const name = node("b", null, r.name);
+      if (r.ownerId) name.prepend(icon("users"));
+      top.append(name);
+      if (r.lastId) {
+        const date = new Date(r.lastAt);
+        const stamp = node(
+          "small",
+          null,
+          date.toDateString() === new Date().toDateString()
+            ? time(date)
+            : date.toLocaleDateString([], { month: "short", day: "numeric" }),
+        );
+        stamp.title = date.toLocaleString();
+        top.append(stamp);
+      }
+      const preview = r.removed
+        ? "Message deleted"
+        : r.preview || r.fileName || "No messages yet";
+      foot.append(
+        node("small", null, (r.sender === uid ? "You: " : "") + preview),
+      );
+      if (r.pinned) foot.append(icon("pin"));
+      if (r.muted) foot.append(icon("bell-off"));
+      if (+r.unread) foot.append(node("span", "count", r.unread));
+      info.append(top, foot);
+      b.replaceChildren(face, info);
+      list.append(b);
     }
-  });
-
-  return recentMessages.slice(-5);
-}
-
-// Clear AI suggestions
-function clearTypingSuggestions() {
-  typingSuggestions.innerHTML = "";
-}
-
-function clearSmartReplies() {
-  smartReplies.innerHTML = "";
-}
-
-// Clear suggestions and invalidate old requests when switching chats
-function clearAIForChatSwitch() {
-  clearTimeout(typingTimer);
-
-  typingRequestId++;
-  replyRequestId++;
-
-  clearTypingSuggestions();
-  clearSmartReplies();
-}
-
-// Create clickable AI suggestion buttons
-function showAISuggestions(container, items, label, callback) {
-  container.innerHTML = "";
-
-  if (!items || items.length === 0) {
-    return;
+    if (!matches.length) {
+      const empty = node("div", "none");
+      empty.append(
+        icon(query ? "search" : "messages-square"),
+        node(
+          "b",
+          null,
+          query
+            ? "No matches"
+            : kind === "all"
+              ? "Your inbox is clear"
+              : "Nothing here yet",
+        ),
+      );
+      if (kind !== "archived" && kind !== "unread")
+        empty.append(
+          button(
+            kind === "groups" ? "Create group" : "Find someone",
+            () => find(kind === "groups"),
+            "plus",
+            "link",
+          ),
+        );
+      if (!rooms.length && !query && kind === "all") {
+        empty.classList.add("welcome");
+        empty.append(
+          button("Create group", () => find(true), "users", "link mobileGroup"),
+        );
+      }
+      list.append(empty);
+    }
   }
-
-  const heading = document.createElement("span");
-
-  heading.className = "ai-label";
-  heading.textContent = label;
-
-  container.appendChild(heading);
-
-  items.forEach(function (item) {
-    const button = document.createElement("button");
-
-    button.type = "button";
-    button.className = "ai-suggestion";
-    button.textContent = item;
-
-    button.addEventListener("click", function () {
-      callback(item);
+  function header() {
+    const r = room();
+    if (!r) return;
+    const p = r.peer;
+    const sub = r.ownerId
+      ? "Group conversation"
+      : [
+          p.username ? "@" + p.username : "",
+          p.online
+            ? "Online"
+            : p.lastSeen
+              ? "Last seen " + new Date(p.lastSeen).toLocaleString()
+              : "",
+        ]
+          .filter(Boolean)
+          .join(" · ");
+    const face = node("span", p?.online ? "face online" : "face");
+    face.append(avatar(r));
+    $("#identity").replaceChildren(face, identity(r, sub));
+    $("#composer").hidden = !!p?.deleted;
+    feed.markReceipts();
+  }
+  function choose(next, reset = false) {
+    kind = next;
+    $("#title").textContent =
+      {
+        archived: "Archived",
+        groups: "Groups",
+        direct: "Direct",
+        unread: "Unread",
+      }[next] || "Messages";
+    all("[data-kind]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.kind === kind);
+      b.setAttribute("aria-pressed", b.dataset.kind === kind);
     });
-
-    container.appendChild(button);
-  });
-}
-
-// Predictive typing
-async function getTypingSuggestions(text) {
-  const requestId = ++typingRequestId;
-
-  try {
-    const response = await axios.post(
-      `${API_URL}/ai/typing-suggestions`,
-      {
-        text: text,
-        recentMessages: getRecentChatContext(),
-        style: aiTone.value,
-      },
-      {
-        headers: {
-          Authorization: token,
-        },
-      }
-    );
-
-    // Ignore an old response if the user has typed more
-    if (requestId !== typingRequestId) {
-      return;
+    if (reset) filter.value = "";
+    render();
+  }
+  function open(key, push = true) {
+    if (key && !rooms.some((r) => r.id === key)) return;
+    if (push && location.hash.slice(1) !== (key || ""))
+      history.pushState(null, "", key ? "#" + key : location.pathname);
+    document.body.classList.toggle("opened", !!key);
+    if (selected === key && key) return;
+    for (const v of typing.values()) clearTimeout(v.timer);
+    typing.clear();
+    $("#writing").replaceChildren();
+    selected = key;
+    readPending = 0;
+    $("#thread").hidden = !key;
+    $("#empty").hidden = !!key;
+    feed.clear();
+    editor.select(key);
+    render();
+    if (key && !matchMedia("(prefers-reduced-motion:reduce)").matches)
+      $("#log").animate(
+        [
+          { opacity: 0.5, transform: "translateY(6px)" },
+          { opacity: 1, transform: "translateY(0)" },
+        ],
+        { duration: 200 },
+      );
+    if (!key) return;
+    header();
+    feed.load();
+  }
+  window.onpopstate = () => {
+    const key = location.hash.slice(1);
+    open(rooms.some((r) => r.id === key) ? key : null, false);
+  };
+  function schedule() {
+    clearTimeout(timer);
+    timer = setTimeout(() => refresh().catch((e) => toast(e.message)), 120);
+  }
+  function refresh() {
+    latest = fetchRooms();
+    return latest;
+  }
+  async function fetchRooms() {
+    const seq = ++request,
+      items = new Map();
+    let offset = 0;
+    while (true) {
+      const result = await api("/message/conversations?offset=" + offset);
+      if (seq !== request) return latest;
+      result.rooms.forEach((r) => items.set(r.id, r));
+      if (!result.more) break;
+      offset += 100;
     }
-
-    if (messageInput.value.trim() !== text) {
-      return;
+    for (const r of rooms)
+      if (!items.has(r.id)) {
+        editor.forget(r.id);
+        all("dialog[data-room]").forEach((d) => {
+          if (d.dataset.room === r.id) d.close();
+        });
+      }
+    rooms = [...items.values()];
+    if (selected && !room()) open(null);
+    render();
+    header();
+    if (connected)
+      for (const r of rooms)
+        if (
+          r.peer &&
+          r.lastId &&
+          r.lastId > r.readId &&
+          r.sender !== uid &&
+          r.lastId > r.deliveredId
+        )
+          emit("receipt", {
+            roomId: r.id,
+            id: r.lastId,
+            kind: "delivered",
+          }).catch(() => {});
+    if (!selected && items.has(location.hash.slice(1)))
+      open(location.hash.slice(1), false);
+    $("#empty").hidden = !!selected;
+  }
+  async function markRead(id) {
+    if (!connected || !selected || id <= readPending) return;
+    const key = selected;
+    readPending = id;
+    try {
+      await emit("receipt", { roomId: key, id, kind: "read" });
+    } catch {
+      if (selected === key) readPending = 0;
     }
-
-    showAISuggestions(
-      typingSuggestions,
-      response.data.suggestions,
-      "✨ AI suggestions",
-      function (suggestion) {
-        const currentText = messageInput.value.trim();
-
-        messageInput.value =
-          currentText +
-          (currentText.endsWith(" ") ? "" : " ") +
-          suggestion;
-
-        messageInput.focus();
-
-        clearTypingSuggestions();
-      }
-    );
-  } catch (err) {
-    console.log("Typing AI error:", err);
   }
-}
-
-// Wait until the user pauses typing
-messageInput.addEventListener("input", function () {
-  clearTimeout(typingTimer);
-
-  const text = messageInput.value.trim();
-
-  clearTypingSuggestions();
-
-  if (text.length < 3) {
-    typingRequestId++;
-    return;
-  }
-
-  typingTimer = setTimeout(function () {
-    getTypingSuggestions(text);
-  }, 700);
-});
-
-// Generate smart replies for an incoming message
-async function getSmartReplies(messageText) {
-  const requestId = ++replyRequestId;
-
-  try {
-    const response = await axios.post(
-      `${API_URL}/ai/smart-replies`,
-      {
-        message: messageText,
-        recentMessages: getRecentChatContext(),
-        style: aiTone.value,
-      },
-      {
-        headers: {
-          Authorization: token,
-        },
+  function receipt(data) {
+    const r = rooms.find((r) => r.id === data.roomId);
+    if (!r) return;
+    if (data.userId === uid) {
+      r.deliveredId = Math.max(r.deliveredId, data.id);
+      if (data.kind === "read") {
+        r.readId = Math.max(r.readId, data.id);
+        if (r.readId >= r.lastId) r.unread = 0;
+        render();
+        schedule();
       }
-    );
-
-    // Ignore old responses
-    if (requestId !== replyRequestId) {
-      return;
+    } else {
+      r.peerDelivered = Math.max(r.peerDelivered, data.id);
+      if (data.kind === "read") r.peerRead = Math.max(r.peerRead, data.id);
+      feed.markReceipts();
     }
-
-    showAISuggestions(
-      smartReplies,
-      response.data.replies,
-      "💬 Quick replies",
-      function (reply) {
-        messageInput.value = reply;
-
-        messageInput.focus();
-
-        clearSmartReplies();
-      }
-    );
-  } catch (err) {
-    console.log("Smart reply AI error:", err);
   }
-}
-
-// Change tone and clear old suggestions
-aiTone.addEventListener("change", function () {
-  clearTypingSuggestions();
-  clearSmartReplies();
-
-  typingRequestId++;
-  replyRequestId++;
-});
-
-// Generate a unique personal room ID
-function generateRoomId(email1, email2) {
-  return [email1, email2].sort().join("-");
-}
-
-// Display messages, images, videos and files
-function displayMessage(data) {
-  const message = document.createElement("div");
-
-  if (Number(data.userId) === currentUserId) {
-    message.className = "message sent";
-  } else {
-    message.className = "message received";
-  }
-
-  const content = document.createElement("div");
-  content.className = "message-content";
-
-  // Image message
-  if (data.type === "image" && data.mediaUrl) {
-    const img = document.createElement("img");
-
-    img.src = data.mediaUrl;
-    img.alt = data.fileName || "Shared image";
-    img.className = "shared-image";
-
-    content.appendChild(img);
-  }
-
-  // Video message
-  else if (data.type === "video" && data.mediaUrl) {
-    const video = document.createElement("video");
-
-    video.src = data.mediaUrl;
-    video.controls = true;
-    video.className = "shared-video";
-
-    content.appendChild(video);
-  }
-
-  // Other file
-  else if (data.type === "file" && data.mediaUrl) {
-    const link = document.createElement("a");
-
-    link.href = data.mediaUrl;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    link.textContent = "📎 " + (data.fileName || "Download file");
-
-    content.appendChild(link);
-  }
-
-  // Normal text message
-  else {
-    content.appendChild(document.createTextNode(data.message || ""));
-  }
-
-  const time = document.createElement("small");
-
-  time.textContent = new Date(data.createdAt).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-
-  content.appendChild(time);
-  message.appendChild(content);
-
-  messages.appendChild(message);
-
-  messages.scrollTop = messages.scrollHeight;
-}
-
-// Load personal chat history
-async function getMessages(roomId) {
-  try {
-    const response = await axios.get(
-      `${API_URL}/message/get?roomId=${encodeURIComponent(roomId)}`,
-      {
-        headers: {
-          Authorization: token,
-        },
-      }
-    );
-
-    if (currentRoom !== roomId) return;
-
-    messages.innerHTML = "";
-
-    response.data.messages.forEach(function (data) {
-      displayMessage(data);
-    });
-  } catch (err) {
-    console.log("Error fetching messages:", err);
-  }
-}
-
-// Connect to Socket.IO
-socket = io(API_URL, {
-  auth: {
-    token: token,
-  },
-});
-
-// Rejoin the correct chat after reconnecting
-socket.on("connect", function () {
-  console.log("Connected to Socket.IO:", socket.id);
-
-  if (currentRoom) {
-    socket.emit("join-room", currentRoom);
-  }
-
-  if (currentGroupId) {
-    socket.emit("join-group", currentGroupId);
-  }
-});
-
-socket.on("connect_error", function (err) {
-  console.log("Socket connection error:", err.message);
-});
-
-// Search and open personal chat
-searchChats.addEventListener("keydown", async function (e) {
-  if (e.key !== "Enter") return;
-
-  e.preventDefault();
-
-  const otherEmail = searchChats.value.trim();
-
-  if (!otherEmail) return;
-
-  try {
-    const response = await axios.get(
-      `${API_URL}/user/find?email=${encodeURIComponent(otherEmail)}`,
-      {
-        headers: {
-          Authorization: token,
-        },
-      }
-    );
-
-    const otherUser = response.data.user;
-
-    if (Number(otherUser.id) === currentUserId) {
-      alert("You cannot chat with yourself.");
-      return;
-    }
-
-    const roomId = generateRoomId(currentUserEmail, otherUser.email);
-
-    // Leave previous personal room
-    if (currentRoom) {
-      socket.emit("leave-room", currentRoom);
-    }
-
-    // Leave previous group
-    if (currentGroupId) {
-      socket.emit("leave-group", currentGroupId);
-    }
-
-    // Clear old AI suggestions and pending requests
-    clearAIForChatSwitch();
-
-    currentRoom = roomId;
-    currentGroupId = null;
-    currentOtherUserId = otherUser.id;
-
-    localStorage.setItem("roomName", roomId);
-    localStorage.setItem("otherUserEmail", otherUser.email);
-
-    document.getElementById("headerName").innerText = otherUser.name;
-
-    document.getElementById("headerAvatar").innerText = otherUser.name
-      .charAt(0)
-      .toUpperCase();
-
-    messages.innerHTML = "";
-
-    socket.emit("join-room", roomId);
-
-    await getMessages(roomId);
-
-    searchChats.value = "";
-
-    console.log("Joined personal room:", roomId);
-  } catch (err) {
-    alert(
-      err.response ? err.response.data.message : "Unable to connect to server"
-    );
-  }
-});
-
-// Send normal text message
-messageForm.addEventListener("submit", function (e) {
-  e.preventDefault();
-
-  const text = messageInput.value.trim();
-
-  if (!text) return;
-
-  if (currentGroupId) {
-    socket.emit("send-group-message", {
-      message: text,
-    });
-  } else if (currentRoom) {
-    socket.emit("sendMessage", {
-      message: text,
-    });
-  } else {
-    alert("Open a personal chat or group first.");
-    return;
-  }
-
-  clearTimeout(typingTimer);
-
-  typingRequestId++;
-  replyRequestId++;
-
-  clearTypingSuggestions();
-  clearSmartReplies();
-
-  messageInput.value = "";
-});
-
-// Receive personal messages
-socket.on("Message", function (data) {
-  if (data.roomId !== currentRoom) return;
-
-  displayMessage(data);
-
-  // Generate replies only for messages from other users
-  if (
-    Number(data.userId) !== currentUserId &&
-    data.type !== "image" &&
-    data.type !== "video" &&
-    data.type !== "file"
-  ) {
-    getSmartReplies(data.message);
-  }
-});
-
-// Receive group messages
-socket.on("GroupMessage", function (data) {
-  if (!currentGroupId) return;
-
-  if (data.roomId !== `group-${currentGroupId}`) return;
-
-  displayMessage(data);
-
-  // Generate replies for messages from other group members
-  if (
-    Number(data.userId) !== currentUserId &&
-    data.type !== "image" &&
-    data.type !== "video" &&
-    data.type !== "file"
-  ) {
-    getSmartReplies(data.message);
-  }
-});
-
-// -----------------------------
-// FILE UPLOAD FUNCTIONALITY
-// -----------------------------
-
-// Open file selector
-attachBtn.addEventListener("click", function () {
-  fileInput.click();
-});
-
-// Upload selected file
-fileInput.addEventListener("change", async function () {
-  const file = fileInput.files[0];
-
-  if (!file) return;
-
-  if (!currentRoom && !currentGroupId) {
-    alert("Open a chat first.");
-
-    fileInput.value = "";
-
-    return;
-  }
-
-  const formData = new FormData();
-
-  formData.append("file", file);
-
-  // Identify chat type
-  if (currentGroupId) {
-    formData.append("chatType", "group");
-    formData.append("groupId", currentGroupId);
-  } else {
-    formData.append("chatType", "personal");
-    formData.append("otherUserId", currentOtherUserId);
-  }
-
-  try {
-    attachBtn.disabled = true;
-    attachBtn.textContent = "…";
-
-    const response = await axios.post(`${API_URL}/media/upload`, formData, {
-      headers: {
-        Authorization: token,
-      },
-    });
-
-    console.log("File uploaded:", response.data);
-
-    // The server broadcasts the message through Socket.IO.
-    // Therefore, don't manually display it again here.
-  } catch (err) {
-    console.log("Upload error:", err);
-
-    alert(err.response?.data?.message || "File upload failed");
-  } finally {
-    attachBtn.disabled = false;
-    attachBtn.textContent = "＋";
-
-    fileInput.value = "";
-  }
-});
-
-// -----------------------------
-// GROUP CHAT FUNCTIONALITY
-// -----------------------------
-
-const createGroupBtn = document.getElementById("createGroupBtn");
-const createGroupDialog = document.getElementById("createGroupDialog");
-const createGroupForm = document.getElementById("createGroupForm");
-const cancelGroupBtn = document.getElementById("cancelGroupBtn");
-const groupList = document.getElementById("groupList");
-
-// Open group creation dialog
-createGroupBtn.addEventListener("click", function () {
-  createGroupDialog.showModal();
-});
-
-// Close group creation dialog
-cancelGroupBtn.addEventListener("click", function () {
-  createGroupDialog.close();
-});
-
-// Create a group
-createGroupForm.addEventListener("submit", async function (e) {
-  e.preventDefault();
-
-  const name = document.getElementById("groupName").value.trim();
-
-  const emails = document
-    .getElementById("groupEmails")
-    .value.split(",")
-    .map((email) => email.trim())
-    .filter((email) => email);
-
-  try {
-    const response = await axios.post(
-      `${API_URL}/group/create`,
-      {
-        name: name,
-        emails: emails,
-      },
-      {
-        headers: {
-          Authorization: token,
-        },
-      }
-    );
-
-    alert("Group created successfully!");
-
-    createGroupForm.reset();
-    createGroupDialog.close();
-
-    await loadGroups();
-
-    await openGroup(response.data.group);
-  } catch (err) {
-    alert(err.response ? err.response.data.message : "Unable to create group");
-  }
-});
-
-// Load all groups
-async function loadGroups() {
-  try {
-    const response = await axios.get(`${API_URL}/group/all`, {
-      headers: {
-        Authorization: token,
-      },
-    });
-
-    groupList.innerHTML = "";
-
-    response.data.groups.forEach(function (group) {
-      const button = document.createElement("button");
-
-      button.className = "chat-item";
-      button.type = "button";
-
-      const avatar = document.createElement("div");
-
-      avatar.className = "chat-avatar blue";
-      avatar.textContent = group.name.charAt(0).toUpperCase();
-
-      const details = document.createElement("div");
-
-      details.className = "chat-details";
-
-      const name = document.createElement("strong");
-
-      name.textContent = group.name;
-
-      details.appendChild(name);
-
-      button.appendChild(avatar);
-      button.appendChild(details);
-
-      button.addEventListener("click", function () {
-        openGroup(group);
+  function writing({ roomId, userId, name, active }) {
+    if (roomId !== selected) return;
+    clearTimeout(typing.get(userId)?.timer);
+    typing.delete(userId);
+    if (active)
+      typing.set(userId, {
+        name,
+        timer: setTimeout(
+          () => writing({ roomId, userId, active: false }),
+          4500,
+        ),
       });
-
-      groupList.appendChild(button);
-    });
-  } catch (err) {
-    console.log("Error loading groups:", err);
+    const n = $("#writing");
+    n.replaceChildren();
+    if (typing.size) {
+      n.append(
+        node("span", "dots", "•••"),
+        [...typing.values()]
+          .map((v) => v.name)
+          .slice(0, 2)
+          .join(", ") +
+          (typing.size > 1 ? " are" : " is") +
+          " typing",
+      );
+    }
   }
-}
-
-// Open a group conversation
-async function openGroup(group) {
-  // Leave previous personal chat
-  if (currentRoom) {
-    socket.emit("leave-room", currentRoom);
+  async function sync() {
+    try {
+      const data = await session();
+      Object.assign(account, data);
+      $("#me").replaceChildren(avatar(account.user));
+      await refresh();
+    } catch (e) {
+      toast(e.message);
+    }
   }
-
-  // Leave previous group
-  if (currentGroupId) {
-    socket.emit("leave-group", currentGroupId);
+  function disconnected() {
+    connected = false;
+    status.textContent = "Offline · Reconnecting…";
+    status.classList.remove("live");
   }
-
-  // Clear old AI suggestions and pending requests
-  clearAIForChatSwitch();
-
-  currentRoom = null;
-  currentOtherUserId = null;
-  currentGroupId = group.id;
-
-  document.getElementById("headerName").innerText = group.name;
-
-  document.getElementById("headerAvatar").innerText = group.name
-    .charAt(0)
-    .toUpperCase();
-
-  messages.innerHTML = "";
-
-  socket.emit("join-group", group.id);
-
-  try {
-    const response = await axios.get(`${API_URL}/group/${group.id}/messages`, {
-      headers: {
-        Authorization: token,
+  const emit = realtime(account.user, {
+    connect: async () => {
+      connected = true;
+      status.textContent = "Connected";
+      status.classList.add("live");
+      readPending = 0;
+      const key = selected;
+      await sync();
+      if (key && key === selected) feed.load("recover");
+    },
+    disconnect: disconnected,
+    refresh: sync,
+    presence: (data) => {
+      const r = rooms.find((r) => r.peer?.id === data.id);
+      if (r) {
+        Object.assign(r.peer, data);
+        render();
+        header();
+      }
+    },
+    typing: writing,
+    receipt,
+    post: (m) => {
+      writing({ ...m, active: false });
+      const r = rooms.find((r) => r.id === m.roomId);
+      editor.resolve(m);
+      feed.merge(m, true);
+      if (r && m.userId !== uid && (m.roomId !== selected || document.hidden))
+        notify(account.user.settings, r);
+      schedule();
+    },
+    changed: (m) => {
+      editor.changed(m);
+      feed.merge(m);
+      schedule();
+    },
+  });
+  function find(group) {
+    discover({
+      mode: group ? "group" : "direct",
+      complete: async (key) => {
+        await refresh();
+        choose(
+          rooms.find((r) => r.id === key)?.archived ? "archived" : "all",
+          true,
+        );
+        open(key);
       },
     });
-
-    if (currentGroupId !== group.id) return;
-
-    response.data.messages.forEach(function (data) {
-      displayMessage(data);
-    });
-  } catch (err) {
-    console.log("Error loading group messages:", err);
   }
+  all("[data-kind]").forEach(
+    (btn) => (btn.onclick = () => choose(btn.dataset.kind, true)),
+  );
+  all("[data-find]").forEach((btn) => (btn.onclick = () => find(false)));
+  all("[data-new]").forEach((btn) => (btn.onclick = () => find(true)));
+  filter.oninput = render;
+  $("#logout").onclick = () => logout();
+  $("#back").onclick = () => open(null);
+  $("#identity").onclick = $("#details").onclick = () =>
+    details(room(), { ...account.user, media: account.media }, refresh);
+  $("#search").onclick = () => details(room(), account.user, refresh, true);
+  $("#me").replaceChildren(avatar(account.user));
+  const resize = () => {
+    const log = $("#log");
+    const follow = log.scrollHeight - log.clientHeight - log.scrollTop < 85;
+    document.documentElement.style.setProperty(
+      "--height",
+      (window.visualViewport?.height || innerHeight) + "px",
+    );
+    if (follow && selected) requestAnimationFrame(feed.scroll);
+  };
+  window.visualViewport?.addEventListener("resize", resize);
+  resize();
+  refresh().catch((e) =>
+    list.replaceChildren(button(e.message + " Retry", sync, "refresh-cw")),
+  );
 }
-
-// Show group errors
-socket.on("group-error", function (message) {
-  alert(message);
-});
-
-// Load groups when page opens
-loadGroups();

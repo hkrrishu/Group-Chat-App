@@ -1,0 +1,195 @@
+body {
+  min-height: 100dvh;
+  background: radial-gradient(ellipse at 12% 0%, #211842, transparent 44%);
+}
+header,
+main {
+  width: min(980px, 92vw);
+  margin: auto;
+}
+header {
+  height: 88px;
+  border-bottom: 1px solid var(--edge);
+}
+main {
+  padding: 54px 0;
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: clamp(30px, 6vw, 90px);
+}
+h1 {
+  font-size: 35px;
+}
+aside {
+  position: sticky;
+  top: 32px;
+  align-self: start;
+}
+nav {
+  display: grid;
+  gap: 6px;
+  margin-top: 24px;
+}
+nav button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--sub);
+  padding: 14px;
+  border-radius: 12px;
+  font-weight: 530;
+}
+nav button:hover,
+nav button.active {
+  background: #9775ff1c;
+  color: #dacdff;
+}
+#contents {
+  background: var(--base);
+  border: 1px solid var(--edge);
+  padding: clamp(20px, 4vw, 42px);
+  border-radius: 24px;
+}
+#setup {
+  border: 1px solid #b49bff40;
+  background: #b49bff0e;
+  color: #dfd3ff;
+  padding: 14px;
+  border-radius: 14px;
+  margin-bottom: 24px;
+}
+section {
+  animation: rise 0.35s var(--ease);
+}
+section > h3 {
+  margin-top: 12px;
+}
+.person {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  overflow-wrap: anywhere;
+  background:
+    radial-gradient(ellipse at 100% 0%, #5646bb60, transparent 79%), #19192d;
+  padding: 20px;
+  border-radius: 20px;
+  border: 1px solid var(--edge);
+}
+.avatar {
+  width: 82px;
+  font-size: 24px;
+  display: grid;
+}
+.contact,
+#sessions p,
+.dangerzone {
+  padding: 18px;
+  border-radius: 15px;
+  border: 1px solid var(--edge);
+  overflow-wrap: anywhere;
+}
+.contact small,
+#sessions p {
+  color: var(--sub);
+}
+.contact p + p,
+.contact p + small {
+  display: block;
+  margin-top: 12px;
+}
+#sessions p {
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+.dangerzone p {
+  margin: 12px 0;
+}
+.save {
+  position: sticky;
+  bottom: 0;
+  background: var(--base);
+  padding: 14px 0;
+  border-top: 1px solid var(--edge);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.save button {
+  flex: none;
+}
+.save .error {
+  min-width: 0;
+}
+.toggle {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  align-items: center;
+  font-size: 14px;
+  border-top: 1px solid var(--edge);
+  padding-top: 18px;
+  cursor: pointer;
+}
+input[type="checkbox"] {
+  appearance: none;
+  cursor: pointer;
+  width: 42px;
+  height: 24px;
+  flex: none;
+  border-radius: 14px;
+  background: #34354c;
+  padding: 3px;
+}
+input[type="checkbox"]:before {
+  content: "";
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: white;
+  transition: transform 0.28s var(--spring);
+}
+input[type="checkbox"]:checked {
+  background: #7955ec;
+}
+input[type="checkbox"]:checked:before {
+  transform: translateX(18px);
+}
+@media (max-width: 760px) {
+  main {
+    display: block;
+    padding: 22px 0;
+  }
+  aside {
+    position: static;
+  }
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    overflow: auto;
+    margin: 14px 0;
+    scrollbar-width: none;
+  }
+  nav button {
+    flex: none;
+    padding: 12px 10px;
+    font-size: 13px;
+    gap: 7px;
+  }
+  header {
+    height: 76px;
+  }
+  .person {
+    padding: 12px;
+  }
+  .avatar {
+    width: 60px;
+  }
+  h1 {
+    font-size: 28px;
+  }
+  .save {
+    flex-wrap: wrap;
+  }
+}

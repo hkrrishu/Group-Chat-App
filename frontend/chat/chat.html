@@ -1,252 +1,244 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>NexChat | Messages</title>
-    <link rel="stylesheet" href="chat.css" />
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
+    />
+    <title>Messages · NexChat</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/base.css" />
+    <link rel="stylesheet" href="/chat/chat.css" />
+    <script defer src="/socket.io/socket.io.js"></script>
+    <script type="module" src="/chat/chat.js"></script>
   </head>
   <body>
-    <main class="app-container">
-      <!-- Sidebar -->
+    <main id="app">
+      <nav class="rail" aria-label="Workspace">
+        <a href="/" title="NexChat home"
+          ><img src="/mark.svg" alt="NexChat" width="38"
+        /></a>
+        <button
+          class="square active"
+          title="Inbox"
+          aria-label="Inbox"
+          data-kind="all"
+          data-icon="messages-square"
+        ></button>
+        <button
+          class="square"
+          title="Find people"
+          aria-label="Find people"
+          data-find
+          data-icon="search"
+        ></button>
+        <button
+          class="square"
+          title="Groups"
+          aria-label="Groups"
+          data-kind="groups"
+          data-icon="users"
+        ></button>
+        <button
+          class="square"
+          title="Archived"
+          aria-label="Archived"
+          data-kind="archived"
+          data-icon="archive"
+        ></button>
+        <div class="spacer"></div>
+        <a
+          class="square"
+          title="Settings"
+          href="/profile/#privacy"
+          aria-label="Settings"
+          data-icon="settings"
+        ></a>
+        <button
+          class="square"
+          id="logout"
+          aria-label="Log out"
+          title="Log out"
+          data-icon="log-out"
+        ></button>
+        <a href="/profile/" id="me" aria-label="Profile" title="Profile"></a>
+      </nav>
       <aside class="sidebar">
-        <div class="sidebar-header">
-          <a href="../index.html" class="logo">✦ NexChat</a>
-          <button class="icon-btn" id="createGroupBtn">＋</button>
-        </div>
-
-        <div class="profile">
-          <div class="my-avatar">R</div>
-
-          <div>
-            <h4>Rishu</h4>
-            <span>Available</span>
+        <div class="line">
+          <h1 id="title">Messages</h1>
+          <div class="actions">
+            <button
+              class="square"
+              aria-label="Create group"
+              title="Create group"
+              data-new
+              data-icon="user-round-plus"
+            ></button
+            ><button
+              class="square primary"
+              aria-label="New conversation"
+              title="New conversation"
+              data-find
+              data-icon="square-pen"
+            ></button>
           </div>
-
-          <button class="icon-btn">···</button>
         </div>
-
-        <div class="search-box">
-          <span>⌕</span>
-          <input
-            type="text"
-            id="searchChats"
-            placeholder="Enter user email and press Enter"
-          />
+        <label class="search" data-icon="search"
+          ><input
+            id="filter"
+            type="search"
+            placeholder="Search conversations"
+            aria-label="Search conversations"
+        /></label>
+        <div class="tabs">
+          <button class="active" data-kind="all">All</button
+          ><button data-kind="unread">Unread</button
+          ><button data-kind="direct">Direct</button
+          ><button data-kind="groups">Groups</button>
         </div>
-
-        <div class="section-title">GROUPS</div>
-        <div class="chat-list" id="groupList"></div>
-
-        <div class="section-title">MESSAGES</div>
-
-        <div class="chat-list" id="chatList">
-          <button class="chat-item active" data-name="Alex Morgan">
-            <div class="chat-avatar purple">A</div>
-            <div class="chat-details">
-              <div class="chat-name">
-                <strong>Alex Morgan</strong>
-                <small>10:44</small>
-              </div>
-              <p>Absolutely! Let's do it.</p>
-            </div>
-          </button>
-
-          <button class="chat-item" data-name="Sarah Wilson">
-            <div class="chat-avatar coral">S</div>
-            <div class="chat-details">
-              <div class="chat-name">
-                <strong>Sarah Wilson</strong>
-                <small>Yesterday</small>
-              </div>
-              <p>Sent you the photos 📷</p>
-            </div>
-          </button>
-
-          <button class="chat-item" data-name="Design Team">
-            <div class="chat-avatar blue">D</div>
-            <div class="chat-details">
-              <div class="chat-name">
-                <strong>Design Team</strong>
-                <small>Yesterday</small>
-              </div>
-              <p>You: Looks great!</p>
-            </div>
-          </button>
-
-          <button class="chat-item" data-name="Rahul Verma">
-            <div class="chat-avatar green">R</div>
-            <div class="chat-details">
-              <div class="chat-name">
-                <strong>Rahul Verma</strong>
-                <small>Tuesday</small>
-              </div>
-              <p>See you soon 👋</p>
-            </div>
-          </button>
-
-          <button class="chat-item" data-name="Mia Chen">
-            <div class="chat-avatar pink">M</div>
-            <div class="chat-details">
-              <div class="chat-name">
-                <strong>Mia Chen</strong>
-                <small>Monday</small>
-              </div>
-              <p>Thank you!</p>
-            </div>
-          </button>
+        <div id="list">
+          <div class="skeleton"></div>
+          <div class="skeleton"></div>
         </div>
-
-        <div class="sidebar-footer">✦ Your conversations, in one place.</div>
+        <div id="connection" role="status">Connecting…</div>
       </aside>
-
-      <!-- Main chat window -->
-      <section class="conversation">
-        <header class="chat-header">
-          <div class="chat-avatar purple" id="headerAvatar">A</div>
-
-          <div class="contact-info">
-            <h3 id="headerName">Alex Morgan</h3>
-            <span>● Online now</span>
+      <section class="stage">
+        <div id="empty" hidden>
+          <div class="art">
+            <div class="orbit"></div>
+            <div class="glass backcard" data-icon="ellipsis"></div>
+            <div class="glass frontcard" data-icon="message-circle"></div>
+            <span data-icon="sparkles"></span>
           </div>
-
-          <div class="header-actions">
-            <button class="icon-btn">⌕</button>
-            <button class="icon-btn">···</button>
-          </div>
-        </header>
-
-        <!-- Messages -->
-        <div class="messages" id="messages">
-          <div class="date-divider">
-            <span>TODAY</span>
-          </div>
-
-          <div class="message received">
-            <div class="message-content">
-              Hey! How's your day going?
-              <small>10:41 AM</small>
-            </div>
-          </div>
-
-          <div class="message sent">
-            <div class="message-content">
-              Pretty good! Just wrapped up some work.
-              <small>10:42 AM</small>
-            </div>
-          </div>
-
-          <div class="message received">
-            <div class="message-content">
-              That sounds great. Coffee later? ☕
-              <small>10:43 AM</small>
-            </div>
-          </div>
-
-          <div class="message sent">
-            <div class="message-content">
-              Absolutely. Let's do it!
-              <small>10:44 AM <span>✓✓</span></small>
-            </div>
-          </div>
-        </div>
-
-        <!-- Message input -->
-        <div class="ai-settings">
-          <span>AI tone:</span>
-
-          <select id="aiTone">
-            <option value="casual">Casual</option>
-            <option value="friendly">Friendly</option>
-            <option value="formal">Formal</option>
-          </select>
-        </div>
-        <form class="message-form" id="messageForm">
-          <button
-            type="button"
-            class="attach-btn"
-            id="attachBtn"
-            title="Attach file"
-          >
-            ＋
-          </button>
-
-          <input type="file" id="fileInput" hidden />
-
-          <!-- AI suggestions -->
-          <div class="ai-assist">
-            <div id="typingSuggestions" class="typing-suggestions"></div>
-
-            <div id="smartReplies" class="smart-replies"></div>
-          </div>
-
-          <!-- Message input -->
-          <input
-            type="text"
-            id="messageInput"
-            placeholder="Write a message..."
-            autocomplete="off"
-          />
-
-          <button type="button" class="emoji-btn">☺</button>
-
-          <button type="submit" class="send-btn">➤</button>
-        </form>
-      </section>
-
-      <dialog
-        id="createGroupDialog"
-        style="
-          border: 1px solid #555;
-          border-radius: 12px;
-          padding: 24px;
-          max-width: 400px;
-          width: 90%;
-        "
-      >
-        <form id="createGroupForm">
-          <h2>Create Group</h2>
-
-          <label for="groupName">Group name</label>
-          <input
-            type="text"
-            id="groupName"
-            placeholder="Enter group name"
-            required
-            style="width: 100%; padding: 10px; margin: 8px 0 16px"
-          />
-
-          <label for="groupEmails">Member emails</label>
-          <textarea
-            id="groupEmails"
-            placeholder="rahul@gmail.com, aman@gmail.com"
-            required
-            rows="4"
-            style="width: 100%; padding: 10px; margin: 8px 0 16px"
-          ></textarea>
-
-          <p style="font-size: 12px; color: gray">
-            Enter multiple emails separated by commas. You will automatically be
-            added as the group creator.
+          <div class="eyebrow">NexChat</div>
+          <h2>Every conversation<br />starts somewhere.</h2>
+          <p class="muted">
+            Find someone by username or bring your people together in a group.
           </p>
-
-          <div
-            style="
-              display: flex;
-              justify-content: flex-end;
-              gap: 10px;
-              margin-top: 16px;
-            "
-          >
-            <button type="button" id="cancelGroupBtn">Cancel</button>
-            <button type="submit">Create Group</button>
+          <div class="actions">
+            <button data-find data-icon="search" class="btn primary">
+              Find someone</button
+            ><button data-new data-icon="users" class="btn">
+              Create group
+            </button>
           </div>
-        </form>
-      </dialog>
+          <a class="link" href="/profile/">Edit profile</a>
+        </div>
+        <div id="thread" hidden>
+          <header class="line">
+            <button
+              class="square"
+              id="back"
+              aria-label="Back to inbox"
+              data-icon="arrow-left"
+            ></button
+            ><button id="identity"></button>
+            <button
+              class="square"
+              aria-label="Search messages"
+              title="Search messages"
+              id="search"
+              data-icon="search"
+            ></button>
+            <button
+              class="square"
+              aria-label="Conversation details"
+              title="Conversation details"
+              id="details"
+              data-icon="panel-right"
+            ></button>
+          </header>
+          <div id="log" tabindex="0" aria-label="Message history">
+            <div id="older"></div>
+            <div id="posts"></div>
+            <div id="outbox"></div>
+          </div>
+          <button class="btn" id="jump" data-icon="arrow-down" hidden>
+            New messages
+          </button>
+          <div id="writing" role="status"></div>
+          <div id="compose">
+            <div id="ai" hidden>
+              <div class="line">
+                <strong><i class="orb"></i>NexChat Intelligence</strong
+                ><button
+                  class="square"
+                  id="closeAI"
+                  aria-label="Dismiss AI"
+                  data-icon="x"
+                ></button>
+              </div>
+              <div class="actions">
+                <select aria-label="Writing tone" id="tone">
+                  <option>friendly</option>
+                  <option>professional</option>
+                  <option>casual</option>
+                  <option>concise</option>
+                </select>
+                <button class="btn" data-ai="continue">Continue</button
+                ><button class="btn" data-ai="reply">Suggest replies</button
+                ><button class="btn" data-ai="rewrite">Rewrite</button
+                ><button class="btn" data-ai="summary">Summarize</button>
+              </div>
+              <small class="muted" id="disclosure"
+                >Choose an action to send content to Google Gemini. Rewrite
+                sends the draft, Continue adds up to 4 recent texts, replies use
+                the latest text and summaries use up to 16 texts.</small
+              >
+              <div id="suggestions" aria-live="polite"></div>
+            </div>
+            <div id="context"></div>
+            <form id="composer">
+              <input
+                type="file"
+                hidden
+                id="file"
+                accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,application/pdf,application/zip,text/plain"
+              />
+              <button
+                class="square"
+                type="button"
+                id="attach"
+                aria-label="Attach file"
+                title="Attach file"
+                data-icon="paperclip"
+              ></button>
+              <textarea
+                rows="1"
+                id="draft"
+                placeholder="Write a message…"
+                maxlength="8000"
+                aria-label="Message"
+              ></textarea>
+              <button
+                type="button"
+                id="emoji"
+                class="square"
+                title="Emoji"
+                aria-label="Emoji"
+                data-icon="smile"
+              ></button>
+              <button
+                type="button"
+                id="assist"
+                class="square"
+                title="NexChat Intelligence"
+                aria-label="NexChat Intelligence"
+                aria-expanded="false"
+                data-icon="sparkles"
+              ></button>
+              <button
+                class="square primary"
+                type="submit"
+                title="Send"
+                aria-label="Send"
+                data-icon="send-horizontal"
+              ></button>
+            </form>
+          </div>
+        </div>
+      </section>
     </main>
-
-    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
-    <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
-    <script src="chat.js"></script>
   </body>
 </html>

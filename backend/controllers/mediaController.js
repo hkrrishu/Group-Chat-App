@@ -1,134 +1,85 @@
-const Message = require("../model/message");
-const User = require("../model/user");
-const GroupMember = require("../model/groupMember");
-const { uploadFile, getMediaUrl } = require("../utils/s3");
-
-exports.uploadMedia = async (req, res) => {
-    try {
-        const file = req.file;
-
-        if (!file) {
-            return res.status(400).json({
-                success: false,
-                message: "Please select a file"
-            });
-        }
-
-        const { chatType, otherUserId, groupId, message } = req.body;
-
-        let roomId;
-
-        // Personal chat
-        if (chatType === "personal") {
-            const otherUser = await User.findByPk(otherUserId);
-
-            if (!otherUser || otherUser.id === req.user.userId) {
-                return res.status(400).json({
-                    success: false,
-                    message: "Invalid user"
-                });
-            }
-
-            const currentUser = await User.findByPk(req.user.userId);
-
-            if (!currentUser) {
-                return res.status(401).json({
-                    success: false,
-                    message: "User not found"
-                });
-            }
-
-            roomId = [currentUser.email, otherUser.email]
-                .sort()
-                .join("-");
-        }
-
-        // Group chat
-        else if (chatType === "group") {
-            const id = Number(groupId);
-
-            if (!Number.isInteger(id) || id <= 0) {
-                return res.status(400).json({
-                    success: false,
-                    message: "Invalid group"
-                });
-            }
-
-            const membership = await GroupMember.findOne({
-                where: {
-                    groupId: id,
-                    userId: req.user.userId
-                }
-            });
-
-            if (!membership) {
-                return res.status(403).json({
-                    success: false,
-                    message: "You are not a member of this group"
-                });
-            }
-
-            roomId = `group-${id}`;
-        }
-
-        else {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid chat type"
-            });
-        }
-
-        // Upload file to S3
-        const mediaKey = await uploadFile(file);
-
-        // Save message details in MySQL
-        const newMessage = await Message.create({
-            message: message || null,
-            type: file.mimetype.startsWith("image/") ? "image" :
-                  file.mimetype.startsWith("video/") ? "video" : "file",
-            mediaKey: mediaKey,
-            fileName: file.originalname,
-            mimeType: file.mimetype,
-            userId: req.user.userId,
-            roomId: roomId
-        });
-
-        // Generate temporary download URL
-        const mediaUrl = await getMediaUrl(mediaKey);
-
-        const messageData = {
-            id: newMessage.id,
-            message: newMessage.message,
-            type: newMessage.type,
-            mediaUrl: mediaUrl,
-            fileName: newMessage.fileName,
-            mimeType: newMessage.mimeType,
-            userId: req.user.userId,
-            roomId: roomId,
-            createdAt: newMessage.createdAt
-        };
-
-        // Broadcast to the correct chat
-        const io = req.app.get("io");
-
-        if (chatType === "group") {
-            io.to(roomId).emit("GroupMessage", messageData);
-        } else {
-            io.to(roomId).emit("Message", messageData);
-        }
-
-        return res.status(201).json({
-            success: true,
-            message: "File uploaded successfully",
-            data: messageData
-        });
-
-    } catch (err) {
-        console.log("Media upload error:", err);
-
-        return res.status(500).json({
-            success: false,
-            message: "File upload failed"
-        });
+const { randomUUID } = require("crypto");
+const { db, User, Cleanup } = require("../model");
+const { available } = require("../utils/s3");
+const { assert, id } = require("../utils/validation");
+const { access, notify } = require("../services/rooms");
+const { send, lookup, clientKey } = require("../services/messages");
+const { peers, emit } = require("../services/people");
+async function stage(req, mime, save) {
+  const storage = available(req),
+    key = "fusion/" + randomUUID();
+  const pending = await Cleanup.create({ key });
+  try {
+    await storage.put(key, req.file.path, mime);
+    assert(!req.aborted && !req.res.destroyed, "Upload cancelled.", 409);
+    return await save(key);
+  } catch (e) {
+    if (e.public || e.name?.startsWith("Sequelize")) throw e;
+    assert(false, "Storage unavailable. Try again later.", 503);
+  } finally {
+    // Only unclaimed staging entries remain. A committed post or avatar
+    // claims its key in the same transaction as the database write.
+    if (await Cleanup.findByPk(key)) {
+      try {
+        await storage.remove(key);
+        await pending.destroy();
+      } catch {
+        console.warn("Object cleanup deferred");
+      }
     }
+  }
+}
+exports.upload = async (req, res, meta) => {
+  const { roomId, clientId } = req.body;
+  clientKey(clientId);
+  await access(req.user.id, roomId);
+  const result = await stage(req, meta.mimeType, (key) =>
+    send(req.app.get("io"), req.user.id, req.body, { ...meta, mediaKey: key }),
+  );
+  res.json(result);
+};
+exports.link = async (req, res) => {
+  const { roomId } = await access(req.user.id, req.params.room);
+  const post = await lookup(roomId, req.params.id);
+  assert(post.mediaKey, "No file attached.", 404);
+  res.json({ url: await available(req).sign(post.mediaKey, post.mimeType) });
+};
+exports.avatar = async (req, res) => {
+  const { kind, key } = req.params;
+  let target;
+  if (kind === "group") target = (await access(req.user.id, key)).room;
+  else target = await User.findByPk(id(key));
+  assert(target?.avatarKey && !target.deletedAt, "Avatar unavailable.", 404);
+  res.json({ url: await available(req).sign(target.avatarKey, "image/webp") });
+};
+exports.set = async (req, res, meta) => {
+  const uid = req.user.id,
+    group = req.params.room;
+  if (group)
+    assert(
+      (await access(uid, group)).room.ownerId === uid,
+      "Permission denied.",
+      403,
+    );
+  const save = (key) =>
+    db.transaction(async (transaction) => {
+      const target = group
+        ? (await access(uid, group, transaction)).room
+        : await User.findByPk(uid, { transaction, lock: true });
+      assert(
+        !target.deletedAt && (!group || target.ownerId === uid),
+        "Permission denied.",
+        403,
+      );
+      if (target.avatarKey)
+        await Cleanup.create({ key: target.avatarKey }, { transaction });
+      await target.update({ avatarKey: key }, { transaction });
+      if (key) await Cleanup.destroy({ where: { key }, transaction });
+    });
+  if (req.method === "DELETE") await save(null);
+  else await stage(req, meta.mimeType, save);
+  const io = req.app.get("io");
+  if (group) await notify(io, group, "refresh");
+  else emit(io, [uid, ...(await peers(uid))], "refresh");
+  res.json({ success: true });
 };

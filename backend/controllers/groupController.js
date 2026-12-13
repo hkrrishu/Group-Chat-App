@@ -1,227 +1,116 @@
-
-const Group = require("../model/group");
-const GroupMember = require("../model/groupMember");
-const User = require("../model/user");
-const { Op } = require("sequelize");
-const sequelize = require("../utils/dbConnection");
-const Message = require("../model/message");
-const { getMediaUrl } = require("../utils/s3");
-const ArchivedChat = require("../model/archivedChat");
-
-exports.createGroup = async (req, res) => {
-    const transaction = await sequelize.transaction();
-
-    try {
-        const { name, emails } = req.body;
-        const creatorId = req.user.userId;
-
-        if (!name || !name.trim()) {
-            await transaction.rollback();
-
-            return res.status(400).json({
-                success: false,
-                message: "Group name is required"
-            });
-        }
-
-        if (!Array.isArray(emails) || emails.length === 0) {
-            await transaction.rollback();
-
-            return res.status(400).json({
-                success: false,
-                message: "Add at least one member email"
-            });
-        }
-
-        // Clean emails and remove duplicates
-        const memberEmails = [
-            ...new Set(
-                emails
-                    .map(email => email.trim().toLowerCase())
-                    .filter(email => email)
-            )
-        ];
-
-        // Find registered users
-        const users = await User.findAll({
-            where: {
-                email: {
-                    [Op.in]: memberEmails
-                }
-            },
-            attributes: ["id", "name", "email"],
-            transaction
-        });
-
-        // Check whether every email exists
-        if (users.length !== memberEmails.length) {
-            await transaction.rollback();
-
-            return res.status(400).json({
-                success: false,
-                message: "One or more email addresses are not registered"
-            });
-        }
-
-        // Create the group
-        const group = await Group.create({
-            name: name.trim(),
-            createdBy: creatorId
-        }, { transaction });
-
-        // Add creator and selected members
-        const memberIds = [
-            creatorId,
-            ...users.map(user => user.id)
-        ];
-
-        const uniqueMemberIds = [...new Set(memberIds)];
-
-        const groupMembers = uniqueMemberIds.map(userId => ({
-            groupId: group.id,
-            userId: userId
-        }));
-
-        await GroupMember.bulkCreate(groupMembers, { transaction });
-
-        await transaction.commit();
-
-        return res.status(201).json({
-            success: true,
-            message: "Group created successfully",
-            group: {
-                id: group.id,
-                name: group.name,
-                roomId: `group-${group.id}`,
-                members: users
-            }
-        });
-
-    } catch (err) {
-        await transaction.rollback();
-        console.log("Create group error:", err);
-
-        return res.status(500).json({
-            success: false,
-            message: "Something went wrong"
-        });
-    }
+const { randomUUID } = require("crypto");
+const { db, Room, Member, User, Cleanup } = require("../model");
+const { assert, field, id } = require("../utils/validation");
+const { access, participants } = require("../services/rooms");
+const { emit } = require("../services/people");
+async function checkUsers(ids, transaction) {
+  const users = await User.findAll({
+    where: { id: ids, deletedAt: null },
+    attributes: ["id"],
+    order: [["id", "ASC"]],
+    transaction,
+    lock: true,
+  });
+  assert(users.length === ids.length, "One or more people are unavailable.");
+}
+exports.create = async (req, res) => {
+  const ownerId = req.user.id;
+  const { name, members, description = "" } = req.body;
+  assert(
+    Array.isArray(members) && members.length > 0 && members.length < 100,
+    "Select 1–99 other people.",
+  );
+  const ids = [ownerId, ...members.map(id)];
+  assert(new Set(ids).size === ids.length, "Duplicate group member.");
+  const roomId = "group-" + randomUUID();
+  await db.transaction(async (transaction) => {
+    await checkUsers(ids, transaction);
+    await Room.create(
+      {
+        id: roomId,
+        ownerId,
+        name: field(name, 100, 1),
+        description: field(description, 280),
+      },
+      { transaction },
+    );
+    await Member.bulkCreate(
+      ids.map((userId) => ({ userId, roomId })),
+      { transaction },
+    );
+  });
+  emit(req.app.get("io"), ids, "refresh");
+  res.status(201).json({ roomId });
 };
-
-
-// Get groups of the logged-in user
-exports.getGroups = async (req, res) => {
-    try {
-        const memberships = await GroupMember.findAll({
-            where: {
-                userId: req.user.userId
-            },
-            include: [{
-                model: Group
-            }]
-        });
-
-        const groups = memberships.map(item => ({
-            id: item.group.id,
-            name: item.group.name,
-            roomId: `group-${item.group.id}`
-        }));
-
-        return res.status(200).json({
-            success: true,
-            groups: groups
-        });
-
-    } catch (err) {
-        console.log("Get groups error:", err);
-
-        return res.status(500).json({
-            success: false,
-            message: "Something went wrong"
-        });
-    }
-};
-
-
-
-exports.getGroupMessages = async (req, res) => {
-    try {
-        const groupId = Number(req.params.groupId);
-
-        if (!Number.isInteger(groupId) || groupId <= 0) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid group ID"
-            });
-        }
-
-        // Check whether the logged-in user belongs to this group
-        const membership = await GroupMember.findOne({
-            where: {
-                groupId: groupId,
-                userId: req.user.userId
-            }
-        });
-
-        if (!membership) {
-            return res.status(403).json({
-                success: false,
-                message: "You are not a member of this group"
-            });
-        }
-
-        const roomId = `group-${groupId}`;
-
-        // Fetch active and archived messages
-        const [activeMessages, archivedMessages] = await Promise.all([
-            Message.findAll({
-                where: {
-                    roomId: roomId
-                }
-            }),
-
-            ArchivedChat.findAll({
-                where: {
-                    roomId: roomId
-                }
-            })
-        ]);
-
-        // Combine both tables
-        const allMessages = [
-            ...activeMessages,
-            ...archivedMessages
-        ];
-
-        // Sort messages by creation date
-        allMessages.sort((a, b) => {
-            return new Date(a.createdAt) - new Date(b.createdAt);
-        });
-
-        // Generate temporary S3 URLs
-        const updatedMessages = await Promise.all(
-            allMessages.map(async (msg) => {
-                const data = msg.toJSON();
-
-                if (data.mediaKey) {
-                    data.mediaUrl = await getMediaUrl(data.mediaKey);
-                }
-
-                return data;
-            })
+exports.manage = async (req, res) => {
+  const uid = req.user.id,
+    b = req.body;
+  const ids = await db.transaction(async (transaction) => {
+    const { room, roomId } = await access(uid, req.params.room, transaction);
+    assert(room.ownerId, "Group required.");
+    const ids = await participants(roomId, transaction);
+    if (b.action !== "leave")
+      assert(uid === room.ownerId, "Owner permission required.", 403);
+    switch (b.action) {
+      case "update":
+        await room.update(
+          {
+            name: field(b.name, 100, 1),
+            description: field(b.description, 280),
+          },
+          { transaction },
         );
-
-        return res.status(200).json({
-            success: true,
-            messages: updatedMessages
-        });
-
-    } catch (err) {
-        console.log("Get group messages error:", err);
-
-        return res.status(500).json({
-            success: false,
-            message: "Something went wrong"
-        });
+        break;
+      case "transfer": {
+        const target = id(b.userId);
+        assert(
+          ids.includes(target) && uid !== target,
+          "Choose another group member.",
+        );
+        await checkUsers([target], transaction);
+        await room.update({ ownerId: target }, { transaction });
+        break;
+      }
+      case "add": {
+        const userId = id(b.userId);
+        assert(
+          !ids.includes(userId) && ids.length < 100,
+          "Already a member or group is full.",
+          409,
+        );
+        await checkUsers([userId], transaction);
+        await Member.create(
+          { roomId, userId, baselineId: room.lastId },
+          { transaction },
+        );
+        ids.push(userId);
+        break;
+      }
+      case "remove":
+      case "leave": {
+        const userId = b.action === "leave" ? uid : id(b.userId);
+        assert(
+          ids.includes(userId) && userId !== room.ownerId,
+          "Transfer ownership before leaving.",
+        );
+        await Member.destroy({ where: { roomId, userId }, transaction });
+        break;
+      }
+      case "delete":
+        assert(b.confirm === "DELETE", "Confirm group deletion.");
+        if (room.avatarKey)
+          await Cleanup.create({ key: room.avatarKey }, { transaction });
+        await room.update(
+          { deletedAt: new Date(), avatarKey: null },
+          { transaction },
+        );
+        await Member.destroy({ where: { roomId }, transaction });
+        break;
+      default:
+        assert(false);
     }
+    return ids;
+  });
+  emit(req.app.get("io"), ids, "refresh");
+  res.json({ success: true });
 };

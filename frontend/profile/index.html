@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Account · NexChat</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/base.css" />
+    <link rel="stylesheet" href="/profile/profile.css" />
+    <script type="module" src="/profile/profile.js"></script>
+  </head>
+  <body>
+    <header class="line">
+      <a href="/" class="brand">NexChat</a
+      ><a id="back" href="/chat/chat.html" class="btn" data-icon="arrow-left"
+        >Messages</a
+      >
+    </header>
+    <main>
+      <aside>
+        <h1>Settings</h1>
+        <nav>
+          <button data-tab="account" data-icon="user-round">Profile</button
+          ><button data-tab="privacy" data-icon="shield">Privacy</button
+          ><button data-tab="notifications" data-icon="bell">
+            Notifications</button
+          ><button data-tab="security" data-icon="lock-keyhole">Security</button
+          ><button data-icon="log-out" id="logout">Log out</button>
+        </nav>
+      </aside>
+      <div class="skeleton" id="loader"></div>
+      <div id="contents" hidden>
+        <p id="setup" hidden>
+          Choose a unique username to continue. Your conversations stay linked
+          to this account.
+        </p>
+        <form id="info" class="stack" method="post">
+          <section id="account" class="stack">
+            <h2>Your profile</h2>
+            <div class="person">
+              <span id="photo"></span>
+              <div>
+                <h3 id="preview"></h3>
+                <p class="muted" id="handle"></p>
+              </div>
+            </div>
+            <div class="actions">
+              <button
+                id="pick"
+                type="button"
+                class="btn"
+                data-icon="image-plus"
+              >
+                Choose photo</button
+              ><button type="button" class="link" id="remove">Remove</button
+              ><input
+                hidden
+                type="file"
+                id="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+              />
+            </div>
+            <small class="muted" id="photoNote"
+              >Up to 4 MB · Center cropped to a square</small
+            ><progress max="100" hidden></progress>
+            <label
+              >Display name<input
+                required
+                maxlength="100"
+                name="name"
+                autocomplete="name"
+            /></label>
+            <label
+              >Username<input
+                required
+                name="username"
+                maxlength="24"
+                pattern="[a-zA-Z0-9_.]{3,24}"
+                autocomplete="username"
+                autocapitalize="none"
+                spellcheck="false" /><span
+                id="availability"
+                role="status"
+                class="hint"
+              ></span
+            ></label>
+            <label
+              >Status<input
+                maxlength="100"
+                name="status"
+                placeholder="What’s on your mind?"
+            /></label>
+            <label
+              >Bio<textarea rows="3" name="bio" maxlength="280"></textarea>
+            </label>
+            <h3>Account details</h3>
+            <div class="contact">
+              <small>Email address</small>
+              <p id="email"></p>
+              <small>Phone number</small>
+              <p id="phone"></p>
+            </div>
+          </section>
+          <section id="privacy" hidden class="stack">
+            <h2>Privacy</h2>
+            <p class="muted">
+              People can find you by name and username. Your contact details
+              stay hidden from results.
+            </p>
+            <label class="toggle"
+              >Show online status and last seen<input
+                type="checkbox"
+                name="online"
+            /></label>
+            <label class="toggle"
+              >Let people find me by exact email<input
+                type="checkbox"
+                name="discoverEmail"
+            /></label>
+            <label class="toggle"
+              >Let people find me by exact phone number<input
+                type="checkbox"
+                name="discoverPhone"
+            /></label>
+            <label class="toggle"
+              >Allow new direct conversations<input
+                type="checkbox"
+                name="allowDirect"
+            /></label>
+            <p class="muted">
+              Existing conversations and group invitations stay available.
+            </p>
+          </section>
+          <section id="notifications" class="stack" hidden>
+            <h2>Notifications</h2>
+            <p class="muted">
+              Get alerts for other conversations while the workspace is open.
+              Muted conversations stay quiet.
+            </p>
+            <label class="toggle"
+              >Direct messages<input type="checkbox" name="messages"
+            /></label>
+            <label class="toggle"
+              >Group messages<input type="checkbox" name="groups"
+            /></label>
+            <label class="toggle"
+              >Play a sound after interacting with the page<input
+                type="checkbox"
+                name="sound"
+            /></label>
+            <label class="toggle"
+              >Desktop notifications when the tab is hidden<input
+                type="checkbox"
+                name="desktop"
+            /></label>
+            <p class="hint" id="permission" role="status"></p>
+          </section>
+          <div class="save">
+            <p class="error" role="alert" id="error"></p>
+            <button class="btn primary" id="save">Save changes</button>
+          </div>
+        </form>
+        <section id="security" class="stack" hidden>
+          <h2>Security</h2>
+          <form method="post" class="stack" id="password">
+            <label
+              >Current password<span class="field"
+                ><input
+                  required
+                  type="password"
+                  autocomplete="current-password"
+                  name="currentPassword" /></span
+            ></label>
+            <label
+              >New password<span class="field"
+                ><input
+                  required
+                  type="password"
+                  autocomplete="new-password"
+                  name="password"
+                  minlength="8"
+                  placeholder="8 characters minimum" /></span
+            ></label>
+            <label
+              >Confirm password<span class="field"
+                ><input
+                  required
+                  type="password"
+                  autocomplete="new-password"
+                  name="confirm" /></span
+            ></label>
+            <p class="muted">
+              Changing your password signs you out on every device.
+            </p>
+            <button class="btn primary">Change password</button>
+          </form>
+          <h3>Active sessions</h3>
+          <div id="sessions"></div>
+          <button class="btn" id="all">Log out everywhere</button>
+          <div class="dangerzone">
+            <h3>Delete account</h3>
+            <p class="muted">
+              Permanently remove your profile and sign out everywhere. Past
+              messages and shared files remain in other people’s conversations.
+            </p>
+            <button class="btn danger" id="delete">Delete account</button>
+          </div>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>
